@@ -13,39 +13,8 @@
 <div class="mui-container doc">
   <div class="mui-panel">
 
-    <nav class="tabs" aria-label="Views">
-      <button type="button" class="tab is-active" id="tab-overview">Overview</button>
-      <button type="button" class="tab" id="tab-map">Modules Map</button>
-      <label class="tab-select" for="module-nav">
-        Spec module
-        <select id="module-nav" aria-label="Spec module"></select>
-      </label>
-    </nav>
-
-    <section class="view" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-      <p class="overview-ref">Shared rules: <a href="SKILL.md" target="_blank" rel="noreferrer">SKILL.md</a></p>
-      <div class="module-list" id="module-list"></div>
-    </section>
-
-    <section class="view" id="panel-map" role="tabpanel" hidden>
-      <iframe class="module-frame" id="map-frame" title="Modules map"
-        src="assets/modules-map/modules-map.html" loading="lazy" referrerpolicy="no-referrer"></iframe>
-    </section>
-
-    <section class="view" id="panel-module" role="tabpanel" hidden>
-      <div class="toolbar">
-        <button type="button" class="subtab" id="module-map-tab">Map</button>
-        <label for="contract-select">Contract</label>
-        <select id="contract-select"></select>
-        <nav class="subtabs" role="tablist" aria-label="Contract views" id="module-tabs"></nav>
-      </div>
-
-      <iframe class="module-frame" id="module-frame" title="Module view"
-        loading="lazy" referrerpolicy="no-referrer"></iframe>
-      <iframe class="module-frame" id="module-map-frame" title="Module map"
-        loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
-      <div class="module-empty" id="module-empty" hidden>No views for this contract.</div>
-    </section>
+    <nav class="tabs" id="main-tabs" aria-label="Views"></nav>
+    <div id="main-views"></div>
 
   </div>
 </div>

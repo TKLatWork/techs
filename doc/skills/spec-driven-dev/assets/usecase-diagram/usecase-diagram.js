@@ -6,6 +6,7 @@
   let timer = null;
   let activePlayback = null;
   let activeFlow = null;
+  const ui = (window.USECASE_DOC && window.USECASE_DOC.ui) || {};
 
   const BLOCK_SCHEMA = {
     type: "object",
@@ -267,9 +268,9 @@
     });
     if (useCases.length < 2) select.hidden = true;
 
-    const prev = playbackButton("Prev");
-    const play = playbackButton("Play", "mui-btn--primary");
-    const next = playbackButton("Next");
+    const prev = playbackButton(ui.prev || "Prev");
+    const play = playbackButton(ui.play || "Play", "mui-btn--primary");
+    const next = playbackButton(ui.next || "Next");
     const counter = document.createElement("span");
     counter.className = "counter";
     const status = document.createElement("span");
@@ -295,7 +296,7 @@
         clearInterval(timerId);
         timerId = null;
       }
-      play.textContent = "Play";
+      play.textContent = ui.play || "Play";
     }
 
     function goPrev() {
@@ -318,7 +319,7 @@
       const list = steps();
       if (!list.length) {
         counter.textContent = "0 / 0";
-        status.textContent = "No steps";
+        status.textContent = ui.noSteps || "No steps";
         return;
       }
       stepIndex = Math.max(0, Math.min(index, list.length - 1));
@@ -334,7 +335,9 @@
       flow.clearHighlight();
       stepIndex = -1;
       counter.textContent = "0 / " + steps().length;
-      status.textContent = steps().length ? "Press Play or Left/Right to run " + useCases[caseIndex].id : "No steps";
+      status.textContent = steps().length
+        ? (ui.status || "Press Play or Left/Right to run {case}").replace("{case}", useCases[caseIndex].id)
+        : (ui.noSteps || "No steps");
     }
 
     prev.addEventListener("click", goPrev);
@@ -348,7 +351,7 @@
         return;
       }
       if (stepIndex < 0 || stepIndex >= list.length - 1) show(0);
-      play.textContent = "Pause";
+      play.textContent = ui.pause || "Pause";
       timerId = setInterval(() => {
         if (stepIndex >= list.length - 1) {
           stop();
@@ -435,7 +438,7 @@
     }
 
     if (!groups.length) {
-      root.textContent = "No components.";
+      root.textContent = ui.noComponents || "No components.";
       return;
     }
 

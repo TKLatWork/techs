@@ -2,6 +2,7 @@ target/
 node_modules/
 dist/
 .vite/
+data/
 .idea/
 *.iml
 .DS_Store

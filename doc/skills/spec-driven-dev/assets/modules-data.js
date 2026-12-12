@@ -1,4 +1,14 @@
 window.SPEC_MODULES = {
+  tabs: [
+    { id: "overview", name: "Overview", kind: "overview" },
+    { id: "map", name: "Modules Map", kind: "map", src: "assets/modules-map/modules-map.html" },
+    { id: "module", name: "Spec module", kind: "module" }
+  ],
+  reference: {
+    label: "Shared rules",
+    text: "SKILL.md",
+    href: "SKILL.md"
+  },
   modules: [
     {
       id: "spec-driven-dev",
