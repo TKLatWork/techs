@@ -1,23 +1,5 @@
-  .diagram {
-    width: 100%;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-  }
-  .map-link {
-    fill: none;
-    stroke: #94a3b8;
-  }
-  .map-link-label {
-    font-size: 10px;
-    fill: #64748b;
-    paint-order: stroke;
-    stroke: #fff;
-    stroke-width: 4px;
-    stroke-linejoin: round;
-  }
   .map-note {
-    margin: 10px 0 0;
+    margin: 12px 0 0;
     color: #64748b;
     font-size: 12px;
   }

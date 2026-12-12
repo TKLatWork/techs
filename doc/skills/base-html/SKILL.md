@@ -6,7 +6,7 @@ description: Provide the shared MUI-based HTML base and demo used by docs under 
 # Base HTML
 
 ## Meta
-- Version: 0.1.2
+- Version: 0.4.0
 - ShortName: Doc-BaseHtml
 - Change must have user approval: True
 
@@ -16,6 +16,7 @@ description: Provide the shared MUI-based HTML base and demo used by docs under 
 | Base HTML | The shared HTML skeleton in `assets/base.html` |
 | MUI | MUI CSS framework, imported from the pinned CDN |
 | Doc CSS | Project-owned base styles in `assets/base.css` |
+| FlowMap | Shared hybrid diagram library in `assets/flowmap` (HTML nodes + SVG links) |
 
 ## Rules
 - Every HTML doc under `doc/` links the pinned MUI CSS and the shared Doc CSS; do not copy those styles into the doc.
@@ -23,6 +24,7 @@ description: Provide the shared MUI-based HTML base and demo used by docs under 
 - Keep the demo to one button; do not add other demo controls.
 - Keep the required sections on top, after the doc name: Meta, Terminology, Rules.
 - Pin the MUI version; upgrade every doc together when it changes.
+- Diagrams use the shared FlowMap library in `assets/flowmap`; do not hand-roll SVG layout.
 
 ## Quick start
 

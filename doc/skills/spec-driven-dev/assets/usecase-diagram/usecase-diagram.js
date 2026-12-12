@@ -5,6 +5,7 @@
   const contractFilter = new URLSearchParams(window.location.search).get("contract");
   let timer = null;
   let activePlayback = null;
+  let activeFlow = null;
 
   const BLOCK_SCHEMA = {
     type: "object",
@@ -13,7 +14,8 @@
       id: { type: "string" },
       name: { type: "string" },
       ref: { type: "string" },
-      href: { type: "string" }
+      href: { type: "string" },
+      explain: { type: "string" }
     },
     additionalProperties: false
   };
@@ -88,7 +90,8 @@
     properties: {
       groups: { type: "array", minItems: 1, items: GROUP_SCHEMA },
       links: { type: "array", items: LINK_SCHEMA },
-      useCases: { type: "array", minItems: 1, items: USE_CASE_SCHEMA }
+      useCases: { type: "array", minItems: 1, items: USE_CASE_SCHEMA },
+      description: { type: "string" }
     },
     additionalProperties: false
   };
@@ -374,6 +377,10 @@
   }
 
   function render(spec) {
+    if (activeFlow) {
+      activeFlow.destroy();
+      activeFlow = null;
+    }
     if (activePlayback) {
       activePlayback.destroy();
       activePlayback = null;
@@ -383,7 +390,7 @@
 
     const composed = composeSpec(spec);
     const stageList = composed.stages || [];
-    const rowStages = stageList.filter((stage) => stage.orientation !== "vertical");
+    let rowStages = stageList.filter((stage) => stage.orientation !== "vertical");
     let colStages = stageList.filter((stage) => stage.orientation === "vertical");
     let groups = composed.groups.slice();
     let links = composed.links.slice();
@@ -398,6 +405,22 @@
         colStages = [colStages[selectedIndex]];
         groups = (fragment.groups || []).slice();
         groups.forEach(function (group) { group.column = 0; });
+
+        const originalRows = rowStages.slice();
+        const usedRows = [];
+        groups.forEach(function (group) {
+          const row = Number.isInteger(group.row) ? group.row : 0;
+          if (usedRows.indexOf(row) === -1) usedRows.push(row);
+        });
+        usedRows.sort(function (a, b) { return a - b; });
+        const rowMap = {};
+        usedRows.forEach(function (rowIndex, newIndex) { rowMap[rowIndex] = newIndex; });
+        rowStages = usedRows.map(function (rowIndex) { return originalRows[rowIndex]; }).filter(Boolean);
+        groups.forEach(function (group) {
+          const row = Number.isInteger(group.row) ? group.row : 0;
+          group.row = Object.prototype.hasOwnProperty.call(rowMap, row) ? rowMap[row] : 0;
+        });
+
         const visibleBlocks = {};
         groups.forEach(function (group) {
           (group.blocks || []).forEach(function (block) { visibleBlocks[block.id] = true; });
@@ -416,116 +439,9 @@
       return;
     }
 
-    const blockName = {};
-    groups.forEach(function (group) {
-      (group.blocks || []).forEach(function (block) {
-        if (block.id) blockName[block.id] = block.name;
-      });
-    });
-
-    function connectionsText(id) {
-      const items = [];
-      links.forEach(function (link) {
-        if (link.from === id) items.push((link.label || "link") + " -> " + (blockName[link.to] || link.to));
-        if (link.to === id) items.push((blockName[link.from] || link.from) + " -> " + (link.label || "link"));
-      });
-      return items.length ? items.join("; ") : "No links";
-    }
-
-    const panel = document.createElement("div");
-    panel.className = "hover-panel";
-    panel.hidden = true;
-
-    const panelHead = document.createElement("div");
-    panelHead.className = "hover-panel-head";
-    const panelDot = document.createElement("span");
-    panelDot.className = "hover-panel-dot";
-    const panelName = document.createElement("span");
-    panelName.className = "hover-panel-name";
-    panelHead.appendChild(panelDot);
-    panelHead.appendChild(panelName);
-
-    const panelBody = document.createElement("dl");
-    const refLabel = document.createElement("dt");
-    refLabel.textContent = "Ref";
-    const refValue = document.createElement("dd");
-    const groupLabel = document.createElement("dt");
-    groupLabel.textContent = "Group";
-    const groupValue = document.createElement("dd");
-    const linksLabel = document.createElement("dt");
-    linksLabel.textContent = "Links";
-    const linksValue = document.createElement("dd");
-    panelBody.appendChild(refLabel);
-    panelBody.appendChild(refValue);
-    panelBody.appendChild(groupLabel);
-    panelBody.appendChild(groupValue);
-    panelBody.appendChild(linksLabel);
-    panelBody.appendChild(linksValue);
-
-    const panelOpen = document.createElement("a");
-    panelOpen.className = "hover-panel-open";
-    panelOpen.textContent = "Open ↗";
-    panelOpen.target = "_blank";
-    panelOpen.rel = "noreferrer";
-    panelOpen.hidden = true;
-
-    panel.appendChild(panelHead);
-    panel.appendChild(panelBody);
-    panel.appendChild(panelOpen);
-    root.appendChild(panel);
-
-    let hidePanelTimer = null;
-
-    function positionPanel(node) {
-      const rect = node.getBoundingClientRect();
-      const panelWidth = panel.offsetWidth;
-      const panelHeight = panel.offsetHeight;
-      let x = rect.right + 10;
-      let y = rect.top;
-      if (x + panelWidth > window.innerWidth - 8) x = rect.left - panelWidth - 10;
-      if (x < 8) x = 8;
-      if (y + panelHeight > window.innerHeight - 8) y = window.innerHeight - panelHeight - 8;
-      if (y < 8) y = 8;
-      panel.style.left = x + "px";
-      panel.style.top = y + "px";
-    }
-
-    function showPanel(node, block, group) {
-      if (hidePanelTimer) {
-        clearTimeout(hidePanelTimer);
-        hidePanelTimer = null;
-      }
-      panelName.textContent = block.name;
-      panelDot.style.background = group.color || "#94a3b8";
-      refValue.textContent = block.ref || "-";
-      groupValue.textContent = group.name;
-      linksValue.textContent = connectionsText(block.id);
-      if (block.href) {
-        panelOpen.hidden = false;
-        panelOpen.href = block.href;
-      } else {
-        panelOpen.hidden = true;
-        panelOpen.removeAttribute("href");
-      }
-      panel.hidden = false;
-      positionPanel(node);
-    }
-
-    function hidePanelSoon() {
-      if (hidePanelTimer) clearTimeout(hidePanelTimer);
-      hidePanelTimer = setTimeout(function () {
-        panel.hidden = true;
-        hidePanelTimer = null;
-      }, 180);
-    }
-
-    panel.addEventListener("mouseenter", function () {
-      if (hidePanelTimer) {
-        clearTimeout(hidePanelTimer);
-        hidePanelTimer = null;
-      }
-    });
-    panel.addEventListener("mouseleave", hidePanelSoon);
+    const guideHost = document.createElement("div");
+    guideHost.className = "fm-guide-host";
+    root.appendChild(guideHost);
 
     const host = document.createElement("div");
     root.appendChild(host);
@@ -534,11 +450,9 @@
       stages: rowStages.concat(colStages),
       groups: groups,
       links: links,
-      onBlockEnter: function (node, block, group) {
-        showPanel(node, block, group);
-      },
-      onBlockLeave: hidePanelSoon
+      guideHost: guideHost
     });
+    activeFlow = flow;
 
     if (useCases.length) {
       const playback = buildPlayback(flow, useCases);

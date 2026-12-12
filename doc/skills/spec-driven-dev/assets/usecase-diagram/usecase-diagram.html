@@ -6,7 +6,7 @@
 <title>Spec — UseCase</title>
 <link rel="stylesheet" href="https://cdn.muicss.com/mui-0.10.3/css/mui.min.css">
 <link rel="stylesheet" href="../../../base-html/assets/base.css">
-<link rel="stylesheet" href="../flowmap/flowmap.css">
+<link rel="stylesheet" href="../../../base-html/assets/flowmap/flowmap.css">
 <script>
   if (window.self !== window.top) document.documentElement.classList.add("embedded");
 </script>
@@ -28,7 +28,7 @@
         <h2>Meta</h2>
         <dl class="meta">
           <dt>Version</dt>
-          <dd>0.16.4</dd>
+          <dd>0.18.3</dd>
           <dt>ShortName</dt>
           <dd>Doc-&lt;codeName&gt;</dd>
           <dt>Change must have user approval</dt>
@@ -93,7 +93,7 @@
           <dt>Overall module</dt>
           <dd>&lt;parent module&gt;</dd>
           <dt>Version</dt>
-          <dd>0.16.4</dd>
+          <dd>0.18.3</dd>
         </dl>
 
       </details>
@@ -102,22 +102,26 @@
         <summary>Diagram JSON</summary>
         <textarea id="diagram-json" spellcheck="false" aria-label="Diagram JSON">
 {
-  "module": "todo-app",
+  "module": "spec-driven-dev",
   "stages": [
     {
-      "name": "Read",
+      "name": "Input",
       "orientation": "horizontal"
     },
     {
-      "name": "Write",
+      "name": "Output",
       "orientation": "horizontal"
     },
     {
-      "name": "Web",
+      "name": "Entry",
       "orientation": "vertical"
     },
     {
-      "name": "API",
+      "name": "Views",
+      "orientation": "vertical"
+    },
+    {
+      "name": "Diagram",
       "orientation": "vertical"
     },
     {
@@ -125,66 +129,29 @@
       "orientation": "vertical"
     }
   ],
-  "links": [
-    {
-      "id": "list",
-      "from": "todo-list",
-      "to": "get-todos",
-      "label": "fetch"
-    },
-    {
-      "id": "read",
-      "from": "get-todos",
-      "to": "list-query",
-      "label": "query"
-    },
-    {
-      "id": "create",
-      "from": "todo-input",
-      "to": "post-todo",
-      "label": "submit"
-    },
-    {
-      "id": "persist",
-      "from": "post-todo",
-      "to": "save-todo",
-      "label": "insert"
-    }
-  ],
+  "links": [],
   "contracts": {
-    "web": {
+    "entry": {
       "groups": [
         {
-          "name": "Todo UI",
+          "name": "Entry boundary",
           "row": 0,
           "column": 0,
           "blocks": [
             {
-              "id": "todo-list",
-              "name": "Todo list",
-              "ref": "web/todo-list.js"
+              "id": "browser-user",
+              "name": "Browser / User",
+              "ref": "outside"
             },
             {
-              "id": "todo-item",
-              "name": "Todo item",
-              "ref": "web/todo-item.js"
-            }
-          ]
-        },
-        {
-          "name": "Todo composer",
-          "row": 1,
-          "column": 0,
-          "blocks": [
-            {
-              "id": "todo-input",
-              "name": "New todo input",
-              "ref": "web/todo-input.js"
+              "id": "index-html",
+              "name": "index.html",
+              "ref": "index.html"
             },
             {
-              "id": "add-button",
-              "name": "Add button",
-              "ref": "web/add-button.js"
+              "id": "module-select",
+              "name": "Module selector",
+              "ref": "index.html#module-nav"
             }
           ]
         }
@@ -192,72 +159,82 @@
       "useCases": [
         {
           "id": "UC-1",
-          "name": "Add a todo",
+          "name": "Open main view",
           "steps": [
             {
-              "block": "todo-input",
-              "label": "User types a todo"
+              "block": "browser-user",
+              "label": "Browser/user opens index.html"
             },
             {
-              "block": "add-button",
-              "label": "User submits the todo"
+              "block": "index-html",
+              "label": "Entry page loads"
             }
           ]
         },
         {
           "id": "UC-2",
-          "name": "List todos",
+          "name": "Select module",
           "steps": [
             {
-              "block": "todo-list",
-              "label": "List requests todos"
-            },
-            {
-              "block": "todo-item",
-              "label": "Item renders"
+              "block": "module-select",
+              "label": "Module selector opens the module view"
             }
           ]
         }
+      ],
+      "links": [
+        {
+          "id": "outside-entry",
+          "from": "browser-user",
+          "to": "index-html",
+          "label": "opens"
+        },
+        {
+          "id": "entry-selector",
+          "from": "index-html",
+          "to": "module-select",
+          "label": "shows"
+        }
       ]
     },
-    "api": {
+    "views": {
       "groups": [
         {
-          "name": "Read API",
+          "name": "Views input",
           "row": 0,
           "column": 1,
           "blocks": [
             {
-              "id": "get-todos",
-              "name": "GET /todos",
-              "ref": "api/routes.js#list"
+              "id": "views-entry",
+              "name": "Entry",
+              "ref": "contract: entry"
             },
             {
-              "id": "get-todo",
-              "name": "GET /todos/:id",
-              "ref": "api/routes.js#get"
+              "id": "main-view-html",
+              "name": "main-view.html",
+              "ref": "assets/main-view/main-view.html"
             }
           ]
         },
         {
-          "name": "Write API",
+          "name": "Views output",
           "row": 1,
           "column": 1,
           "blocks": [
             {
-              "id": "post-todo",
-              "name": "POST /todos",
-              "ref": "api/routes.js#create"
+              "id": "module-panel",
+              "name": "Module panel",
+              "ref": "main-view.js#module"
             },
             {
-              "id": "patch-todo",
-              "name": "PATCH /todos/:id",
-              "ref": "api/routes.js#update"
+              "id": "modules-map-html",
+              "name": "modules-map.html",
+              "ref": "assets/modules-map/modules-map.html"
             },
             {
-              "id": "delete-todo",
-              "name": "DELETE /todos/:id",
-              "ref": "api/routes.js#delete"
+              "id": "views-diagram",
+              "name": "UseCase",
+              "ref": "contract: diagram"
             }
           ]
         }
@@ -265,99 +242,244 @@
       "useCases": [
         {
           "id": "UC-3",
-          "name": "Create a todo",
+          "name": "Browse overview",
           "steps": [
             {
-              "block": "post-todo",
-              "label": "POST /todos creates a todo"
+              "block": "views-entry",
+              "label": "Entry opens the main view"
             },
             {
-              "block": "patch-todo",
-              "label": "PATCH /todos/:id updates it"
+              "block": "main-view-html",
+              "label": "Overview cards render"
             }
           ]
         },
         {
           "id": "UC-4",
-          "name": "Fetch todos",
+          "name": "Open module",
           "steps": [
             {
-              "block": "get-todos",
-              "label": "GET /todos lists todos"
+              "block": "main-view-html",
+              "label": "Module is selected"
             },
             {
-              "block": "get-todo",
-              "label": "GET /todos/:id reads one"
-            }
-          ]
-        }
-      ]
-    },
-    "data": {
-      "groups": [
-        {
-          "name": "Read store",
-          "row": 0,
-          "column": 2,
-          "blocks": [
-            {
-              "id": "todos-table",
-              "name": "todos table",
-              "ref": "data/schema.sql"
+              "block": "module-panel",
+              "label": "Module panel opens"
             },
             {
-              "id": "list-query",
-              "name": "List query",
-              "ref": "data/todo-repo.js#list"
+              "block": "views-diagram",
+              "label": "UseCase tab renders"
             }
           ]
         },
         {
-          "name": "Write store",
+          "id": "UC-5",
+          "name": "View modules map",
+          "steps": [
+            {
+              "block": "module-panel",
+              "label": "Modules map tab opens"
+            },
+            {
+              "block": "modules-map-html",
+              "label": "Contracts and use cases render"
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "id": "views-entry-main",
+          "from": "views-entry",
+          "to": "main-view-html",
+          "label": "opens"
+        },
+        {
+          "id": "views-main-module",
+          "from": "main-view-html",
+          "to": "module-panel",
+          "label": "selects"
+        },
+        {
+          "id": "views-module-map",
+          "from": "module-panel",
+          "to": "modules-map-html",
+          "label": "map tab"
+        },
+        {
+          "id": "views-module-usecase",
+          "from": "module-panel",
+          "to": "views-diagram",
+          "label": "usecase tab"
+        }
+      ]
+    },
+    "diagram": {
+      "groups": [
+        {
+          "name": "UseCase view",
           "row": 1,
           "column": 2,
           "blocks": [
             {
-              "id": "save-todo",
-              "name": "Save todo",
-              "ref": "data/todo-repo.js#save"
-            },
+              "id": "usecase-html",
+              "name": "usecase-diagram.html",
+              "ref": "assets/usecase-diagram/usecase-diagram.html"
+            }
+          ]
+        },
+        {
+          "name": "FlowMap lib",
+          "row": 0,
+          "column": 2,
+          "blocks": [
             {
-              "id": "delete-record",
-              "name": "Delete todo",
-              "ref": "data/todo-repo.js#remove"
+              "id": "flowmap-js",
+              "name": "flowmap.js",
+              "ref": "doc/skills/base-html/assets/flowmap/flowmap.js"
             }
           ]
         }
       ],
       "useCases": [
         {
-          "id": "UC-5",
-          "name": "Save a todo",
+          "id": "UC-6",
+          "name": "Render module view",
           "steps": [
             {
-              "block": "save-todo",
-              "label": "Save todo"
+              "block": "usecase-html",
+              "label": "Diagram page loads the contract"
             },
             {
-              "block": "todos-table",
-              "label": "Row persisted"
+              "block": "flowmap-js",
+              "label": "FlowMap renders groups and links"
             }
           ]
         },
         {
-          "id": "UC-6",
-          "name": "Read todos",
+          "id": "UC-7",
+          "name": "Scope a contract",
           "steps": [
             {
-              "block": "list-query",
-              "label": "List query runs"
-            },
-            {
-              "block": "todos-table",
-              "label": "Rows returned"
+              "block": "usecase-html",
+              "label": "Contract scope filters the fragment"
             }
           ]
+        }
+      ],
+      "links": [
+        {
+          "id": "diagram-render",
+          "from": "flowmap-js",
+          "to": "usecase-html",
+          "label": "renders"
+        }
+      ]
+    },
+    "data": {
+      "groups": [
+        {
+          "name": "Data load",
+          "row": 0,
+          "column": 3,
+          "blocks": [
+            {
+              "id": "data-index",
+              "name": "index.html",
+              "ref": "index.html"
+            },
+            {
+              "id": "modules-data-js",
+              "name": "modules-data.js",
+              "ref": "assets/modules-data.js"
+            }
+          ]
+        },
+        {
+          "name": "Data use",
+          "row": 1,
+          "column": 3,
+          "blocks": [
+            {
+              "id": "spec-modules",
+              "name": "SPEC_MODULES",
+              "ref": "modules, contracts, use cases, relations"
+            },
+            {
+              "id": "data-main-view",
+              "name": "main-view.js",
+              "ref": "assets/main-view/main-view.js"
+            },
+            {
+              "id": "data-modules-map",
+              "name": "modules-map.js",
+              "ref": "assets/modules-map/modules-map.js"
+            }
+          ]
+        }
+      ],
+      "useCases": [
+        {
+          "id": "UC-8",
+          "name": "Load modules",
+          "steps": [
+            {
+              "block": "data-index",
+              "label": "index.html loads modules-data.js"
+            },
+            {
+              "block": "modules-data-js",
+              "label": "The script defines SPEC_MODULES"
+            },
+            {
+              "block": "spec-modules",
+              "label": "Registry holds modules, contracts, use cases, relations"
+            }
+          ]
+        },
+        {
+          "id": "UC-9",
+          "name": "Load contract fragments",
+          "steps": [
+            {
+              "block": "spec-modules",
+              "label": "Registry is read from the global"
+            },
+            {
+              "block": "data-main-view",
+              "label": "main-view builds module and contract UI"
+            },
+            {
+              "block": "data-modules-map",
+              "label": "modules-map builds nodes and edges"
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "id": "data-load",
+          "from": "data-index",
+          "to": "modules-data-js",
+          "label": "loads"
+        },
+        {
+          "id": "data-define",
+          "from": "modules-data-js",
+          "to": "spec-modules",
+          "label": "defines"
+        },
+        {
+          "id": "data-main",
+          "from": "spec-modules",
+          "to": "data-main-view",
+          "label": "contracts"
+        },
+        {
+          "id": "data-map",
+          "from": "spec-modules",
+          "to": "data-modules-map",
+          "label": "relations"
         }
       ]
     }
@@ -374,7 +496,7 @@
   </div>
 </div>
 
-<script src="../flowmap/flowmap.js"></script>
+<script src="../../../base-html/assets/flowmap/flowmap.js"></script>
 <script src="usecase-diagram.js"></script>
 
 </body>

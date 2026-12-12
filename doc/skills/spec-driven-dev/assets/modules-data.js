@@ -1,39 +1,55 @@
 window.SPEC_MODULES = {
   modules: [
     {
-      id: "todo-app",
-      name: "Todo app",
-      summary: "Sample module: a todo list with web, API, and data contracts.",
+      id: "spec-driven-dev",
+      name: "Spec-driven-dev skill",
+      summary: "Entry, views, diagram library, and registry that make up the skill.",
       skill: "SKILL.md",
       contracts: [
         {
-          id: "web",
-          name: "Web",
+          id: "entry",
+          name: "Entry",
+          description: "Outside entry: browser/user loads index.html; the module selector opens a module view.",
           useCases: [
-            { id: "UC-1", name: "Add a todo" },
-            { id: "UC-2", name: "List todos" }
+            { id: "UC-1", name: "Open main view" },
+            { id: "UC-2", name: "Select module" }
           ],
           views: [
-            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/usecase-diagram.html?contract=web" }
+            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/usecase-diagram.html?contract=entry" }
           ]
         },
         {
-          id: "api",
-          name: "API",
+          id: "views",
+          name: "Views",
+          description: "Composes overview cards and module tabs; reads modules-data and embeds module views.",
           useCases: [
-            { id: "UC-3", name: "Create a todo" },
-            { id: "UC-4", name: "Fetch todos" }
+            { id: "UC-3", name: "Browse overview" },
+            { id: "UC-4", name: "Open module" },
+            { id: "UC-5", name: "View modules map" }
           ],
           views: [
-            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/usecase-diagram.html?contract=api" }
+            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/usecase-diagram.html?contract=views" }
+          ]
+        },
+        {
+          id: "diagram",
+          name: "Diagram",
+          description: "Renders contract fragments with usecase-diagram.html and FlowMap.",
+          useCases: [
+            { id: "UC-6", name: "Render module view" },
+            { id: "UC-7", name: "Scope a contract" }
+          ],
+          views: [
+            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/usecase-diagram.html?contract=diagram" }
           ]
         },
         {
           id: "data",
           name: "Data",
+          description: "modules-data.js is loaded by index.html, defines SPEC_MODULES, and is read by main-view.js and modules-map.js.",
           useCases: [
-            { id: "UC-5", name: "Save a todo" },
-            { id: "UC-6", name: "Read todos" }
+            { id: "UC-8", name: "Load modules" },
+            { id: "UC-9", name: "Load contract fragments" }
           ],
           views: [
             { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/usecase-diagram.html?contract=data" }
@@ -41,8 +57,10 @@ window.SPEC_MODULES = {
         }
       ],
       contractRelations: [
-        { from: "web", to: "api", label: "calls" },
-        { from: "api", to: "data", label: "reads/writes" }
+        { from: "entry", to: "views", label: "loads" },
+        { from: "views", to: "diagram", label: "embeds" },
+        { from: "entry", to: "data", label: "loads registry" },
+        { from: "views", to: "data", label: "reads registry" }
       ]
     }
   ],

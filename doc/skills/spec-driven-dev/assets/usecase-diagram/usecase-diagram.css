@@ -23,64 +23,6 @@
   .playback .status {
     color: #334155;
   }
-  .hover-panel {
-    position: fixed;
-    z-index: 30;
-    width: 300px;
-    padding: 12px 14px;
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, .18);
-    color: #0f172a;
-    font-size: 11px;
-  }
-  .hover-panel[hidden] {
-    display: none;
-  }
-  .hover-panel-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 12px;
-    font-weight: 700;
-  }
-  .hover-panel-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    flex: none;
-    background: #94a3b8;
-  }
-  .hover-panel dl {
-    display: grid;
-    grid-template-columns: 46px 1fr;
-    gap: 4px 10px;
-    margin: 0;
-  }
-  .hover-panel dt {
-    color: #64748b;
-  }
-  .hover-panel dd {
-    margin: 0;
-    word-break: break-word;
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 11px;
-  }
-  .hover-panel-open {
-    display: inline-block;
-    margin-top: 10px;
-    color: #2563eb;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .hover-panel-open:hover {
-    text-decoration: underline;
-  }
-  .hover-panel-open[hidden] {
-    display: none;
-  }
   textarea {
     width: 100%;
     min-height: 320px;
@@ -117,6 +59,9 @@
     display: none;
   }
   html.embedded .playback {
+    padding: 0 16px;
+  }
+  html.embedded .fm-guide-host {
     padding: 0 16px;
   }
   html.embedded .doc > .mui-panel > details.panel {
