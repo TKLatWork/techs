@@ -1,0 +1,42 @@
+  .diagram {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+  .map-link {
+    fill: none;
+    stroke: #94a3b8;
+  }
+  .map-link-label {
+    font-size: 10px;
+    fill: #64748b;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .map-note {
+    margin: 10px 0 0;
+    color: #64748b;
+    font-size: 12px;
+  }
+  html.embedded body {
+    background: #fff;
+  }
+  html.embedded .doc {
+    padding: 14px 16px 18px;
+  }
+  html.embedded .mui-panel {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  html.embedded h1,
+  html.embedded .shortname {
+    display: none;
+  }
+  html.embedded .doc > .mui-panel > #modules-map-root {
+    margin-top: 0;
+  }

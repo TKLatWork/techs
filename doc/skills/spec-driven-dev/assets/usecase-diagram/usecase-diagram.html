@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec — UseCase</title>
+<link rel="stylesheet" href="https://cdn.muicss.com/mui-0.10.3/css/mui.min.css">
+<link rel="stylesheet" href="../../../base-html/assets/base.css">
+<link rel="stylesheet" href="../flowmap/flowmap.css">
+<script>
+  if (window.self !== window.top) document.documentElement.classList.add("embedded");
+</script>
+<link rel="stylesheet" href="usecase-diagram.css">
+</head>
+<body>
+
+<div class="mui-container doc">
+  <div class="mui-panel">
+
+    <h1>Spec: <span id="module-name">module</span></h1>
+
+    <details class="panel">
+      <summary>Spec doc</summary>
+
+      <details class="panel">
+        <summary>Standard doc content</summary>
+
+        <h2>Meta</h2>
+        <dl class="meta">
+          <dt>Version</dt>
+          <dd>0.16.4</dd>
+          <dt>ShortName</dt>
+          <dd>Doc-&lt;codeName&gt;</dd>
+          <dt>Change must have user approval</dt>
+          <dd>True</dd>
+        </dl>
+
+        <h2>Terminology</h2>
+        <table class="mui-table mui-table--bordered">
+          <thead>
+            <tr><th>Term</th><th>Meaning</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Spec</td><td>The document for a spec-module and the rules it follows.</td></tr>
+            <tr><td>Stage</td><td>A named background band; horizontal stages are rows, vertical stages are columns, and stages can cross.</td></tr>
+            <tr><td>Block</td><td>A component card; a block with an href is a link.</td></tr>
+            <tr><td>Group</td><td>A container of blocks laid out horizontally at one row/column crossing.</td></tr>
+            <tr><td>Link</td><td>A named connection between two blocks.</td></tr>
+            <tr><td>Playback</td><td>Runs the use case steps, highlighting the referenced blocks or links.</td></tr>
+            <tr><td>Highlight</td><td>A block or link emphasized in the diagram; a step can target several.</td></tr>
+            <tr><td>Hover panel</td><td>The floating panel with a component's details, shown on hover.</td></tr>
+            <tr><td>Diagram JSON</td><td>The JSON in the inner Diagram JSON panel; it drives the rendered diagram.</td></tr>
+            <tr><td>Contract scope</td><td>One contract's subset of the diagram and its use cases, selected with ?contract=&lt;id&gt;.</td></tr>
+            <tr><td>Contract fragment</td><td>One contract's groups and use cases; fragments compose the module full diagram.</td></tr>
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Rules</summary>
+          <h3>Spec</h3>
+          <ul>
+            <li>Use HTML by default; Markdown is an option.</li>
+            <li>Must have Summary, Rules, and UseCase sections.</li>
+            <li>Diagram JSON is validated against the embedded JSON schema before rendering.</li>
+            <li>Should have a Contract section; it may be a Draft UI, API definition, model, or similar.</li>
+          </ul>
+          <h3>UseCase</h3>
+          <ul>
+            <li>Named use case with ID <code>UC-&lt;number&gt;</code>.</li>
+            <li>Render a component block diagram, not a flow chart.</li>
+            <li>Each component is a block with a link to its actual file, contract, or domain object.</li>
+            <li>Blocks can be grouped; each group sits at a row/column crossing and lays blocks out horizontally.</li>
+            <li>All groups keep the same width and height.</li>
+            <li>Stages are named background rows/columns and can cross.</li>
+            <li>Components and links are color-coded.</li>
+            <li>Links route left-to-right by default and turn for vertical connections.</li>
+            <li>Playback runs the use case steps by highlighting the referenced block or link.</li>
+            <li>Steps can highlight several blocks and links; hover shows a component detail panel.</li>
+            <li>Clicking a block does not navigate; open the target from the hover panel.</li>
+            <li>Left/Right arrow keys step through the playback.</li>
+            <li>Contract diagram data lives in contracts.&lt;id&gt; fragments (groups and use cases); the module full diagram composes all fragments.</li>
+            <li>Each contract owns its use cases; a contract view uses ?contract=&lt;id&gt; and shows only that contract's fragment scope.</li>
+            <li>The diagram is driven by the Diagram JSON panel content.</li>
+            <li>All use cases share the same JSON-driven structure diagram for the spec-module.</li>
+            <li>Show the involved UI controls and display components.</li>
+          </ul>
+        </details>
+
+        <h2>Summary</h2>
+        <dl class="meta">
+          <dt>Name</dt>
+          <dd>&lt;module name&gt;</dd>
+          <dt>Overall module</dt>
+          <dd>&lt;parent module&gt;</dd>
+          <dt>Version</dt>
+          <dd>0.16.4</dd>
+        </dl>
+
+      </details>
+
+      <details class="panel">
+        <summary>Diagram JSON</summary>
+        <textarea id="diagram-json" spellcheck="false" aria-label="Diagram JSON">
+{
+  "module": "todo-app",
+  "stages": [
+    {
+      "name": "Read",
+      "orientation": "horizontal"
+    },
+    {
+      "name": "Write",
+      "orientation": "horizontal"
+    },
+    {
+      "name": "Web",
+      "orientation": "vertical"
+    },
+    {
+      "name": "API",
+      "orientation": "vertical"
+    },
+    {
+      "name": "Data",
+      "orientation": "vertical"
+    }
+  ],
+  "links": [
+    {
+      "id": "list",
+      "from": "todo-list",
+      "to": "get-todos",
+      "label": "fetch"
+    },
+    {
+      "id": "read",
+      "from": "get-todos",
+      "to": "list-query",
+      "label": "query"
+    },
+    {
+      "id": "create",
+      "from": "todo-input",
+      "to": "post-todo",
+      "label": "submit"
+    },
+    {
+      "id": "persist",
+      "from": "post-todo",
+      "to": "save-todo",
+      "label": "insert"
+    }
+  ],
+  "contracts": {
+    "web": {
+      "groups": [
+        {
+          "name": "Todo UI",
+          "row": 0,
+          "column": 0,
+          "blocks": [
+            {
+              "id": "todo-list",
+              "name": "Todo list",
+              "ref": "web/todo-list.js"
+            },
+            {
+              "id": "todo-item",
+              "name": "Todo item",
+              "ref": "web/todo-item.js"
+            }
+          ]
+        },
+        {
+          "name": "Todo composer",
+          "row": 1,
+          "column": 0,
+          "blocks": [
+            {
+              "id": "todo-input",
+              "name": "New todo input",
+              "ref": "web/todo-input.js"
+            },
+            {
+              "id": "add-button",
+              "name": "Add button",
+              "ref": "web/add-button.js"
+            }
+          ]
+        }
+      ],
+      "useCases": [
+        {
+          "id": "UC-1",
+          "name": "Add a todo",
+          "steps": [
+            {
+              "block": "todo-input",
+              "label": "User types a todo"
+            },
+            {
+              "block": "add-button",
+              "label": "User submits the todo"
+            }
+          ]
+        },
+        {
+          "id": "UC-2",
+          "name": "List todos",
+          "steps": [
+            {
+              "block": "todo-list",
+              "label": "List requests todos"
+            },
+            {
+              "block": "todo-item",
+              "label": "Item renders"
+            }
+          ]
+        }
+      ]
+    },
+    "api": {
+      "groups": [
+        {
+          "name": "Read API",
+          "row": 0,
+          "column": 1,
+          "blocks": [
+            {
+              "id": "get-todos",
+              "name": "GET /todos",
+              "ref": "api/routes.js#list"
+            },
+            {
+              "id": "get-todo",
+              "name": "GET /todos/:id",
+              "ref": "api/routes.js#get"
+            }
+          ]
+        },
+        {
+          "name": "Write API",
+          "row": 1,
+          "column": 1,
+          "blocks": [
+            {
+              "id": "post-todo",
+              "name": "POST /todos",
+              "ref": "api/routes.js#create"
+            },
+            {
+              "id": "patch-todo",
+              "name": "PATCH /todos/:id",
+              "ref": "api/routes.js#update"
+            },
+            {
+              "id": "delete-todo",
+              "name": "DELETE /todos/:id",
+              "ref": "api/routes.js#delete"
+            }
+          ]
+        }
+      ],
+      "useCases": [
+        {
+          "id": "UC-3",
+          "name": "Create a todo",
+          "steps": [
+            {
+              "block": "post-todo",
+              "label": "POST /todos creates a todo"
+            },
+            {
+              "block": "patch-todo",
+              "label": "PATCH /todos/:id updates it"
+            }
+          ]
+        },
+        {
+          "id": "UC-4",
+          "name": "Fetch todos",
+          "steps": [
+            {
+              "block": "get-todos",
+              "label": "GET /todos lists todos"
+            },
+            {
+              "block": "get-todo",
+              "label": "GET /todos/:id reads one"
+            }
+          ]
+        }
+      ]
+    },
+    "data": {
+      "groups": [
+        {
+          "name": "Read store",
+          "row": 0,
+          "column": 2,
+          "blocks": [
+            {
+              "id": "todos-table",
+              "name": "todos table",
+              "ref": "data/schema.sql"
+            },
+            {
+              "id": "list-query",
+              "name": "List query",
+              "ref": "data/todo-repo.js#list"
+            }
+          ]
+        },
+        {
+          "name": "Write store",
+          "row": 1,
+          "column": 2,
+          "blocks": [
+            {
+              "id": "save-todo",
+              "name": "Save todo",
+              "ref": "data/todo-repo.js#save"
+            },
+            {
+              "id": "delete-record",
+              "name": "Delete todo",
+              "ref": "data/todo-repo.js#remove"
+            }
+          ]
+        }
+      ],
+      "useCases": [
+        {
+          "id": "UC-5",
+          "name": "Save a todo",
+          "steps": [
+            {
+              "block": "save-todo",
+              "label": "Save todo"
+            },
+            {
+              "block": "todos-table",
+              "label": "Row persisted"
+            }
+          ]
+        },
+        {
+          "id": "UC-6",
+          "name": "Read todos",
+          "steps": [
+            {
+              "block": "list-query",
+              "label": "List query runs"
+            },
+            {
+              "block": "todos-table",
+              "label": "Rows returned"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+        </textarea>
+        <p id="json-error" class="json-error" hidden></p>
+      </details>
+
+    </details>
+
+    <div id="usecase-root"></div>
+
+  </div>
+</div>
+
+<script src="../flowmap/flowmap.js"></script>
+<script src="usecase-diagram.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,108 @@
+body {
+  background: #f1f5f9;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.doc {
+  padding-top: 16px;
+  padding-bottom: 24px;
+}
+
+.doc .mui-panel {
+  padding: 18px 22px;
+}
+
+.doc h1 {
+  margin: 0 0 2px;
+  font-size: 20px;
+}
+
+.doc h2 {
+  margin: 18px 0 8px;
+  font-size: 16px;
+}
+
+.doc h3 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+
+.doc .shortname {
+  margin: 0 0 12px;
+  color: #64748b;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+dl.meta {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+dl.meta dt {
+  color: #64748b;
+}
+
+dl.meta dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.doc details {
+  margin: 12px 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #f8fafc;
+}
+
+.doc details > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+
+.doc details[open] > summary {
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 6px;
+}
+
+.doc details ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.doc .mui-table {
+  font-size: 12px;
+}
+
+.doc .mui-table th,
+.doc .mui-table td {
+  padding: 6px 8px;
+}
+
+.doc .mui-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.doc .mui-btn--small {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.doc pre,
+.doc code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.doc pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  overflow: auto;
+}
