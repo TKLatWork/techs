@@ -57,8 +57,14 @@
         "type": "object",
         "required": ["name", "spec", "version", "approval", "useCases"],
         "properties": {
+          "id": { "type": "string" },
           "name": { "type": "string" },
-          "spec": { "type": "string" },
+          "spec": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "minItems": 1, "items": { "type": "string" } }
+            ]
+          },
           "version": { "type": "string" },
           "approval": { "type": "boolean" },
           "description": { "type": "string" },

@@ -2,6 +2,12 @@
   margin-top: 24px;
 }
 
+.spec-code-path {
+  word-break: break-all;
+  color: #475569;
+  font-size: 12px;
+}
+
 .spec-note {
   color: #475569;
   font-size: 12px;

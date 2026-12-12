@@ -5,76 +5,67 @@ window.SPEC_MODULES = {
     { id: "module", name: "Spec module", kind: "module" }
   ],
   reference: {
-    label: "Shared rules",
-    text: "skills/spec-driven-dev/SKILL.md",
-    href: "../../skills/spec-driven-dev/SKILL.md"
+    label: "Target module",
+    text: "project/data-resource",
+    href: "../../../project/data-resource"
   },
   modules: [
     {
-      id: "spec-driven-dev",
-      name: "Spec-driven-dev",
-      summary: "Data files and thin shells that make up the SDD change; the renderer and runtime stay shared.",
-      skill: "../../skills/spec-driven-dev/SKILL.md",
+      id: "data-resource",
+      name: "Data Resource",
+      summary: "Generic JSON CRUD: a file-backed store, a Spring REST API, and a React editor.",
+      skill: "../../../project/data-resource/pom.xml",
       contracts: [
         {
-          id: "entry",
-          name: "Entry",
-          description: "Outside entry: browser/user loads index.html; the module selector opens a module view.",
+          id: "store",
+          name: "Store",
+          description: "ResourceStore reads and writes one JSON file per app, assigns ids, and rejects unsafe app names.",
           useCases: [
-            { id: "UC-1", name: "Open main view" },
-            { id: "UC-2", name: "Select module" }
+            { id: "UC-6", name: "Read app" },
+            { id: "UC-7", name: "Write app" },
+            { id: "UC-8", name: "Reject invalid name" }
           ],
           views: [
-            { id: "spec", name: "Spec", src: "assets/spec.html" },
-            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=entry" }
+            { id: "spec", name: "Spec", src: "assets/spec.html?contract=store" },
+            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=store" }
           ]
         },
         {
-          id: "views",
-          name: "Views",
-          description: "Composes overview cards and module tabs; reads modules-data and embeds module views.",
+          id: "api",
+          name: "API",
+          description: "CRUD plus typed-query, paged, and filtered field-option queries over ResourceDocument (id, app, type, createdAt, updatedAt plus arbitrary fields); contract and models live in the contract package.",
           useCases: [
-            { id: "UC-3", name: "Browse overview" },
-            { id: "UC-4", name: "Open module" },
-            { id: "UC-5", name: "View modules map" }
+            { id: "UC-1", name: "List apps" },
+            { id: "UC-2", name: "List documents" },
+            { id: "UC-3", name: "Page documents" },
+            { id: "UC-4", name: "Field options" },
+            { id: "UC-5", name: "Create document" },
+            { id: "UC-6", name: "Get document" },
+            { id: "UC-7", name: "Update document" },
+            { id: "UC-8", name: "Delete document" }
           ],
           views: [
-            { id: "spec", name: "Spec", src: "assets/spec.html" },
-            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=views" }
+            { id: "spec", name: "Spec", src: "assets/spec.html?contract=api" },
+            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=api" }
           ]
         },
         {
-          id: "diagram",
-          name: "Diagram",
-          description: "Renders contract fragments with the shared usecase-diagram runtime and FlowMap.",
+          id: "web",
+          name: "Web",
+          description: "The React Resource Editor queries an app and creates, saves, and deletes documents through the API.",
           useCases: [
-            { id: "UC-6", name: "Render module view" },
-            { id: "UC-7", name: "Scope a contract" }
+            { id: "UC-1", name: "Load documents" },
+            { id: "UC-2", name: "Edit a document" }
           ],
           views: [
-            { id: "spec", name: "Spec", src: "assets/spec.html" },
-            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=diagram" }
-          ]
-        },
-        {
-          id: "data",
-          name: "Data",
-          description: "modules-data.js is loaded by index.html, defines SPEC_MODULES, and is read by the shared main-view and modules-map runtimes.",
-          useCases: [
-            { id: "UC-8", name: "Load modules" },
-            { id: "UC-9", name: "Load contract fragments" }
-          ],
-          views: [
-            { id: "spec", name: "Spec", src: "assets/spec.html" },
-            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=data" }
+            { id: "spec", name: "Spec", src: "assets/spec.html?contract=web" },
+            { id: "usecase", name: "UseCase", src: "assets/usecase-diagram/index.html?contract=web" }
           ]
         }
       ],
       contractRelations: [
-        { from: "entry", to: "views", label: "loads" },
-        { from: "views", to: "diagram", label: "embeds" },
-        { from: "entry", to: "data", label: "loads registry" },
-        { from: "views", to: "data", label: "reads registry" }
+        { from: "web", to: "api", label: "calls" },
+        { from: "api", to: "store", label: "reads/writes" }
       ]
     }
   ],

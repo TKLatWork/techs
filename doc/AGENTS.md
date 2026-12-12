@@ -10,5 +10,5 @@ Short map of what each folder under `doc/` is for and who it serves.
 
 ## Current spec changes
 
-- `spec-changes/sdd/` — targets the spec-driven-dev module (`doc/skills/spec-driven-dev`).
+- `spec-changes/sdd/` — targets the data-resource module (`project/data-resource`).
 - `spec-changes/json-driven/` — plan for making samples JSON-driven and copyable.

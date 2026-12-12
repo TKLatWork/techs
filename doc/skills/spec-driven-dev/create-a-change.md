@@ -1,7 +1,7 @@
 # How to create a change
 
 ## Meta
-- Version: 0.1.0
+- Version: 0.1.7
 - ShortName: Doc-CreateChange
 - Change must have user approval: True
 
@@ -19,6 +19,7 @@
 - Keep both shells free of visible content; all labels and views come from the data files.
 - Never hardcode nav tabs in HTML; edit `assets/modules-data.js` instead.
 - Do not copy the shared renderer, schema, or main-view runtime into the change.
+- The actual code is part of the contract; point `contracts[].spec` at that code. `spec` is a path or a list of paths; the renderer shows them as a File/Path table.
 - This guide is referenced from `SKILL.md`; keep the entry point accurate.
 
 ## Steps
@@ -26,8 +27,23 @@
 2. Edit the spec data file `assets/spec.data.js`:
    - `title`, `shortName`, `meta` (version, approval)
    - `terminology`, `rules`, `summary`
-   - `contracts[]` (name, spec, version, approval, description, useCases, notes)
+   - `contracts[]` (name, spec, version, approval, description, useCases, notes); `spec` is the contract's spec or actual code reference, as a path or list of paths.
    - `usecase.src` (local UseCase asset)
+   
+   Example contract; `spec` renders as a File/Path table:
+   ```js
+   {
+     name: "API",
+     spec: [
+       "project/.../contract/ResourceApi.java",
+       "project/.../contract/model/ResourceDocument.java"
+     ],
+     version: "0.1.0",
+     approval: false,
+     description: "Generic JSON CRUD over ResourceDocument.",
+     useCases: [{ id: "UC-1", behavior: "Lists app names." }]
+   }
+   ```
 3. Edit the nav data file `assets/modules-data.js`:
    - `tabs[]` drives the top nav (`overview`, `map`, `module`); keep it data-driven.
    - `modules[].contracts[].views[]` drives the contract subtabs (Spec and scoped UseCase iframes).

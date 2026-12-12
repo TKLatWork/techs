@@ -3,6 +3,7 @@
 
   const root = document.getElementById("spec-root");
   const data = window.SPEC_DOC;
+  const contractFilter = new URLSearchParams(window.location.search).get("contract");
 
   function fail(message) {
     if (root) {
@@ -47,6 +48,34 @@
       row.forEach(function (value) {
         tr.appendChild(el("td", "", value));
       });
+      tbody.appendChild(tr);
+    });
+    tableEl.appendChild(tbody);
+    return tableEl;
+  }
+
+  function codeTable(items) {
+    const tableEl = el("table", "mui-table mui-table--bordered spec-code");
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    ["File", "Path"].forEach(function (header) {
+      headRow.appendChild(el("th", "", header));
+    });
+    thead.appendChild(headRow);
+    tableEl.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    items.forEach(function (item) {
+      const tr = document.createElement("tr");
+      const fileCell = document.createElement("td");
+      const link = document.createElement("a");
+      link.href = item;
+      link.textContent = item.split("/").pop() || item;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      fileCell.appendChild(link);
+      tr.appendChild(fileCell);
+      tr.appendChild(el("td", "spec-code-path", item.replace(/^(\.\.\/)+/, "") || item));
       tbody.appendChild(tr);
     });
     tableEl.appendChild(tbody);
@@ -103,8 +132,48 @@
     }
   }
 
+  function appendContract(contract) {
+    const section = el("section", "spec-contract");
+    root.appendChild(document.createComment(
+      " Contract: " + contract.name +
+      " | Spec: " + (Array.isArray(contract.spec) ? contract.spec.join(", ") : contract.spec) +
+      " | Version: " + contract.version +
+      " | Change must have user approval: " + flag(contract.approval) + " "
+    ));
+    section.appendChild(heading("Contract: " + contract.name));
+    const specItems = Array.isArray(contract.spec) ? contract.spec : [contract.spec];
+    section.appendChild(el("h3", "", "Contract code"));
+    section.appendChild(codeTable(specItems));
+    if (contract.description) {
+      section.appendChild(el("p", "", contract.description));
+    }
+    section.appendChild(table(
+      ["Use case", "Behavior"],
+      contract.useCases.map(function (useCase) {
+        return [useCase.id, useCase.behavior];
+      })
+    ));
+    if (contract.notes) {
+      section.appendChild(el("p", "spec-note", contract.notes));
+    }
+    root.appendChild(section);
+  }
+
   function render(documentData) {
     document.title = documentData.title;
+
+    if (contractFilter) {
+      const scoped = documentData.contracts.find(function (contract) {
+        return contract.id === contractFilter || contract.name === contractFilter;
+      });
+      if (!scoped) {
+        throw new Error("Unknown contract: " + contractFilter);
+      }
+      root.appendChild(el("h1", "", documentData.title));
+      root.appendChild(el("p", "shortname", documentData.shortName));
+      appendContract(scoped);
+      return;
+    }
 
     root.appendChild(el("h1", "", documentData.title));
     root.appendChild(el("p", "shortname", documentData.shortName));
@@ -138,29 +207,7 @@
       ["Version", documentData.summary.version]
     ]));
 
-    documentData.contracts.forEach(function (contract) {
-      const section = el("section", "spec-contract");
-      root.appendChild(document.createComment(
-        " Contract: " + contract.name +
-        " | Spec: " + contract.spec +
-        " | Version: " + contract.version +
-        " | Change must have user approval: " + flag(contract.approval) + " "
-      ));
-      section.appendChild(heading("Contract: " + contract.name));
-      if (contract.description) {
-        section.appendChild(el("p", "", contract.description));
-      }
-      section.appendChild(table(
-        ["Use case", "Behavior"],
-        contract.useCases.map(function (useCase) {
-          return [useCase.id, useCase.behavior];
-        })
-      ));
-      if (contract.notes) {
-        section.appendChild(el("p", "spec-note", contract.notes));
-      }
-      root.appendChild(section);
-    });
+    documentData.contracts.forEach(appendContract);
 
     if (documentData.usecase) {
       root.appendChild(heading("UseCase"));
