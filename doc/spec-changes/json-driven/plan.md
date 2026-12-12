@@ -26,9 +26,12 @@ Make every sample a thin HTML shell + one JSON data file + the shared renderer, 
 ## Target shape
 ```
 sample/
-  index.html                 # base-html imports, #spec-root, data + renderer scripts
+  index.html                 # base-html imports, #main-tabs/#main-views, data + main-view scripts
   assets/
+    modules-data.js          # window.SPEC_MODULES = { tabs, modules, ... } (nav is data-driven)
+    spec.html                # spec shell: #spec-root, data + renderer scripts
     spec.data.js             # window.SPEC_DOC = { ... }
+    modules-map/             # optional local Modules Map asset
     usecase-diagram/         # optional local UseCase asset
 ```
 
@@ -39,8 +42,8 @@ sample/
    - `assets/spec-doc/spec-renderer.js` and `.css`
    - Renders meta, terminology, rules, summary, contracts (with meta comments), and the UseCase iframe.
 2. Pilot: `doc/spec-changes/sdd`
-   - Move its content to `assets/spec.data.js`.
-   - Reduce `index.html` to a shell.
+   - Move its content to `assets/spec.data.js`; keep the spec shell at `assets/spec.html`.
+   - Make `index.html` the nav shell; drive tabs from `assets/modules-data.js`.
    - Verify the rendered page matches the previous content.
 3. UseCase diagram sample
    - Move static doc and playback labels into data; keep FlowMap rendering.
@@ -56,7 +59,8 @@ sample/
 ## Definition of done
 
 - `index.html` contains no visible content, only shell markup and script tags.
-- The data file is the only file changed to create a new sample/change.
+- The data files (`modules-data.js`, `spec.data.js`) are the only files changed to create a new sample/change.
+- Nav tabs come from `modules-data.js`; no tab labels or panels are hardcoded in HTML.
 - Schema validation reports data errors.
 - Copy test: copying the sample folder and changing the data renders correctly.
 - Links and assets resolve after copying.

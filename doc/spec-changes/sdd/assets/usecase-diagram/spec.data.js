@@ -1,281 +1,287 @@
 window.USECASE_DOC = {
-  headingPrefix: "Change:",
-  meta: {
-    version: "0.1.0",
-    shortName: "Doc-Sdd",
-    approval: true
+  "headingPrefix": "Spec:",
+  "meta": {
+    "version": "0.1.0",
+    "shortName": "Doc-Sdd",
+    "approval": false
   },
-  terminology: [
-    { term: "Change", meaning: "This proposal for project/resource, stored under doc/spec-changes/sdd/." },
-    { term: "Resource", meaning: "A JSON document stored in a named collection." },
-    { term: "Collection", meaning: "A named JSON file under the store directory." },
-    { term: "Contract", meaning: "The agreed API, model, or UI behavior; use cases and tests derive from it." },
-    { term: "Stage", meaning: "A named background band; horizontal stages are rows, vertical stages are columns." }
+  "terminology": [
+    {
+      "term": "Spec",
+      "meaning": "The document for a spec-module and the rules it follows."
+    },
+    {
+      "term": "Stage",
+      "meaning": "A named background band; horizontal stages are rows, vertical stages are columns, and stages can cross."
+    },
+    {
+      "term": "Block",
+      "meaning": "A component card; a block with an href is a link."
+    },
+    {
+      "term": "Group",
+      "meaning": "A container of blocks laid out horizontally at one row/column crossing."
+    },
+    {
+      "term": "Link",
+      "meaning": "A named connection between two blocks."
+    },
+    {
+      "term": "Playback",
+      "meaning": "Runs the use case steps, highlighting the referenced blocks or links."
+    },
+    {
+      "term": "Highlight",
+      "meaning": "A block or link emphasized in the diagram; a step can target several."
+    },
+    {
+      "term": "Hover panel",
+      "meaning": "The floating panel with a component's details, shown on hover."
+    },
+    {
+      "term": "Diagram JSON",
+      "meaning": "The JSON in the inner Diagram JSON panel; it drives the rendered diagram."
+    },
+    {
+      "term": "Contract scope",
+      "meaning": "One contract's subset of the diagram and its use cases, selected with ?contract=<id>."
+    },
+    {
+      "term": "Contract fragment",
+      "meaning": "One contract's groups and use cases; fragments compose the module full diagram."
+    }
   ],
-  rules: {
-    spec: [
-      "The change targets project/resource only.",
-      "Each contract owns its use cases; tests are written from those use cases.",
-      "The REST paths and collection-name rule are the contract."
+  "rules": {
+    "spec": [
+      "Use HTML by default; Markdown is an option.",
+      "Must have Summary, Rules, and UseCase sections.",
+      "Diagram JSON is validated against the embedded JSON schema before rendering.",
+      "Should have a Contract section; it may be a Draft UI, API definition, model, or similar."
     ],
-    usecase: [
+    "usecase": [
       "Named use case with ID UC-<number>.",
       "Render a component block diagram, not a flow chart.",
-      "Each block points at a file or domain object of the resource module.",
-      "Playback highlights the blocks and links referenced by a use case step.",
-      "Contract scope uses ?contract=<id> with ids web, host, api, or store."
+      "Each component is a block with a link to its actual file, contract, or domain object.",
+      "Blocks can be grouped; each group sits at a row/column crossing and lays blocks out horizontally.",
+      "All groups keep the same width and height.",
+      "Stages are named background rows/columns and can cross.",
+      "Components and links are color-coded.",
+      "Links route left-to-right by default and turn for vertical connections.",
+      "Playback runs the use case steps by highlighting the referenced block or link.",
+      "Steps can highlight several blocks and links; hover shows a component detail panel.",
+      "Clicking a block does not navigate; open the target from the hover panel.",
+      "Left/Right arrow keys step through the playback.",
+      "Contract diagram data lives in contracts.<id> fragments (groups and use cases); the module full diagram composes all fragments.",
+      "Each contract owns its use cases; a contract view uses ?contract=<id> and shows only that contract's fragment scope.",
+      "The diagram is driven by the Diagram JSON panel content.",
+      "All use cases share the same JSON-driven structure diagram for the spec-module.",
+      "Show the involved UI controls and display components."
     ]
   },
-  summary: {
-    name: "Resource",
-    module: "project/resource",
-    version: "0.1.0"
+  "summary": {
+    "name": "Spec-driven development",
+    "module": "spec-driven-dev",
+    "version": "0.1.0"
   },
-  ui: {
-    prev: "Prev",
-    play: "Play",
-    pause: "Pause",
-    next: "Next",
-    status: "Press Play or Left/Right to run {case}",
-    noSteps: "No steps",
-    noComponents: "No components."
+  "ui": {
+    "prev": "Prev",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "status": "Press Play or Left/Right to run {case}",
+    "noSteps": "No steps",
+    "noComponents": "No components."
   },
-  diagram: {
-    module: "resource",
-    stages: [
-      { name: "Client", orientation: "horizontal" },
-      { name: "Server", orientation: "horizontal" },
-      { name: "web", orientation: "vertical" },
-      { name: "host", orientation: "vertical" },
-      { name: "api", orientation: "vertical" },
-      { name: "store", orientation: "vertical" },
-      { name: "disk", orientation: "vertical" }
+  "diagram": {
+    "module": "spec-driven-dev",
+    "stages": [
+      { "name": "Input", "orientation": "horizontal" },
+      { "name": "Output", "orientation": "horizontal" },
+      { "name": "Entry", "orientation": "vertical" },
+      { "name": "Views", "orientation": "vertical" },
+      { "name": "Diagram", "orientation": "vertical" },
+      { "name": "Data", "orientation": "vertical" }
     ],
-    links: [
-      { id: "ui-api", from: "app-jsx", to: "resource-controller", label: "fetch /api/resources" },
-      { id: "api-store", from: "resource-controller", to: "resource-store", label: "delegates" },
-      { id: "config-store", from: "auto-config", to: "resource-store", label: "creates" }
-    ],
-    contracts: {
-      web: {
-        description: "React editor: pick a collection, query documents, edit JSON, create, save, and delete.",
-        groups: [
+    "links": [],
+    "contracts": {
+      "entry": {
+        "groups": [
           {
-            name: "Browser",
-            row: 0,
-            column: 0,
-            blocks: [
-              { id: "user", name: "Browser / User", ref: "outside" },
-              { id: "app-jsx", name: "App.jsx", ref: "project/resource/resource-web/frontend/src/App.jsx" }
+            "name": "Entry boundary",
+            "row": 0,
+            "column": 0,
+            "blocks": [
+              { "id": "browser-user", "name": "Browser / User", "ref": "outside" },
+              { "id": "index-html", "name": "index.html", "ref": "index.html" },
+              { "id": "module-select", "name": "Module selector", "ref": "index.html#module-nav" }
             ]
           }
         ],
-        links: [
-          { id: "web-open", from: "user", to: "app-jsx", label: "uses" }
-        ],
-        useCases: [
+        "useCases": [
           {
-            id: "UC-12",
-            name: "Query collection",
-            steps: [
-              { block: "app-jsx", label: "Query sends GET /api/resources/{collection}" },
-              { block: "app-jsx", label: "Status reports the document count" }
+            "id": "UC-1",
+            "name": "Open main view",
+            "steps": [
+              { "block": "browser-user", "label": "Browser/user opens index.html" },
+              { "block": "index-html", "label": "Entry page loads" }
             ]
           },
           {
-            id: "UC-13",
-            name: "Create from editor",
-            steps: [
-              { block: "app-jsx", label: "Create POSTs the editor JSON" },
-              { block: "app-jsx", label: "The returned document is selected and the list reloads" }
-            ]
-          },
-          {
-            id: "UC-14",
-            name: "Save from editor",
-            steps: [
-              { block: "app-jsx", label: "Save PUTs the selected document id" }
-            ]
-          },
-          {
-            id: "UC-15",
-            name: "Delete from editor",
-            steps: [
-              { block: "app-jsx", label: "Delete removes the selected id and clears the selection" }
-            ]
-          },
-          {
-            id: "UC-16",
-            name: "Report errors",
-            steps: [
-              { block: "app-jsx", label: "Failures and missing selection render in the status line" }
+            "id": "UC-2",
+            "name": "Select module",
+            "steps": [
+              { "block": "module-select", "label": "Module selector opens the module view" }
             ]
           }
+        ],
+        "links": [
+          { "id": "outside-entry", "from": "browser-user", "to": "index-html", "label": "opens" },
+          { "id": "entry-selector", "from": "index-html", "to": "module-select", "label": "shows" }
         ]
       },
-      host: {
-        description: "Serves the built editor and wires the store directory into the application.",
-        groups: [
+      "views": {
+        "groups": [
           {
-            name: "Hosting",
-            row: 1,
-            column: 1,
-            blocks: [
-              { id: "web-controller", name: "ResourceWebController", ref: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceWebController.java" },
-              { id: "auto-config", name: "ResourceApiAutoConfiguration", ref: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceApiAutoConfiguration.java" },
-              { id: "resource-web-pom", name: "resource-web pom", ref: "project/resource/resource-web/pom.xml" },
-              { id: "editor-html", name: "frontend/index.html", ref: "project/resource/resource-web/frontend/index.html" }
-            ]
-          }
-        ],
-        links: [
-          { id: "host-serve", from: "web-controller", to: "editor-html", label: "forwards /resource" },
-          { id: "host-build", from: "resource-web-pom", to: "editor-html", label: "copies dist" }
-        ],
-        useCases: [
-          {
-            id: "UC-17",
-            name: "Serve editor",
-            steps: [
-              { block: "web-controller", label: "GET /resource is handled" },
-              { link: "host-serve", label: "Forwards to /resource/index.html" },
-              { block: "editor-html", label: "Editor page loads" }
+            "name": "Views input",
+            "row": 0,
+            "column": 1,
+            "blocks": [
+              { "id": "views-entry", "name": "Entry", "ref": "contract: entry" },
+              { "id": "main-view-js", "name": "main-view.js", "ref": "../../skills/spec-driven-dev/assets/main-view/main-view.js" }
             ]
           },
           {
-            id: "UC-18",
-            name: "Wire store",
-            steps: [
-              { block: "auto-config", label: "Creates ResourceStore from ${resource.store.dir:./data/resources}" }
+            "name": "Views output",
+            "row": 1,
+            "column": 1,
+            "blocks": [
+              { "id": "module-panel", "name": "Module panel", "ref": "main-view.js#module" },
+              { "id": "modules-map-html", "name": "modules-map.html", "ref": "assets/modules-map/modules-map.html" },
+              { "id": "views-diagram", "name": "UseCase", "ref": "contract: diagram" }
+            ]
+          }
+        ],
+        "useCases": [
+          {
+            "id": "UC-3",
+            "name": "Browse overview",
+            "steps": [
+              { "block": "views-entry", "label": "Entry opens the main view" },
+              { "block": "main-view-js", "label": "Overview cards render" }
             ]
           },
           {
-            id: "UC-19",
-            name: "Build editor",
-            steps: [
-              { block: "resource-web-pom", label: "Runs the Node check, npm ci, and npm build" },
-              { link: "host-build", label: "Copies frontend/dist into the jar" }
+            "id": "UC-4",
+            "name": "Open module",
+            "steps": [
+              { "block": "main-view-js", "label": "Module is selected" },
+              { "block": "module-panel", "label": "Module panel opens" },
+              { "block": "views-diagram", "label": "UseCase tab renders" }
+            ]
+          },
+          {
+            "id": "UC-5",
+            "name": "View modules map",
+            "steps": [
+              { "block": "module-panel", "label": "Modules map tab opens" },
+              { "block": "modules-map-html", "label": "Contracts and use cases render" }
             ]
           }
+        ],
+        "links": [
+          { "id": "views-entry-main", "from": "views-entry", "to": "main-view-js", "label": "opens" },
+          { "id": "views-main-module", "from": "main-view-js", "to": "module-panel", "label": "selects" },
+          { "id": "views-module-map", "from": "module-panel", "to": "modules-map-html", "label": "map tab" },
+          { "id": "views-module-usecase", "from": "module-panel", "to": "views-diagram", "label": "usecase tab" }
         ]
       },
-      api: {
-        description: "Generic JSON CRUD endpoints under /api/resources, backed by the store.",
-        groups: [
+      "diagram": {
+        "groups": [
           {
-            name: "REST API",
-            row: 1,
-            column: 2,
-            blocks: [
-              { id: "resource-controller", name: "ResourceController", ref: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceController.java" }
+            "name": "UseCase view",
+            "row": 1,
+            "column": 2,
+            "blocks": [
+              { "id": "usecase-html", "name": "usecase-diagram/index.html", "ref": "assets/usecase-diagram/index.html" }
+            ]
+          },
+          {
+            "name": "FlowMap lib",
+            "row": 0,
+            "column": 2,
+            "blocks": [
+              { "id": "flowmap-js", "name": "flowmap.js", "ref": "../../skills/base-html/assets/flowmap/flowmap.js" }
             ]
           }
         ],
-        useCases: [
+        "useCases": [
           {
-            id: "UC-1",
-            name: "List collections",
-            steps: [
-              { block: "resource-controller", label: "GET /api/resources lists the valid collections" }
+            "id": "UC-6",
+            "name": "Render module view",
+            "steps": [
+              { "block": "usecase-html", "label": "Diagram page loads the contract" },
+              { "block": "flowmap-js", "label": "FlowMap renders groups and links" }
             ]
           },
           {
-            id: "UC-2",
-            name: "List documents",
-            steps: [
-              { block: "resource-controller", label: "GET /api/resources/{collection} returns every document" }
-            ]
-          },
-          {
-            id: "UC-3",
-            name: "Read document",
-            steps: [
-              { block: "resource-controller", label: "GET by id returns the document or 404" }
-            ]
-          },
-          {
-            id: "UC-4",
-            name: "Create document",
-            steps: [
-              { block: "resource-controller", label: "POST assigns an id when missing and returns 201" }
-            ]
-          },
-          {
-            id: "UC-5",
-            name: "Update document",
-            steps: [
-              { block: "resource-controller", label: "PUT keeps the path id and returns 200 or 404" }
-            ]
-          },
-          {
-            id: "UC-6",
-            name: "Delete document",
-            steps: [
-              { block: "resource-controller", label: "DELETE returns 204 or 404" }
-            ]
-          },
-          {
-            id: "UC-7",
-            name: "Reject invalid collection",
-            steps: [
-              { block: "resource-controller", label: "Invalid name returns 400 with an error body" }
+            "id": "UC-7",
+            "name": "Scope a contract",
+            "steps": [
+              { "block": "usecase-html", "label": "Contract scope filters the fragment" }
             ]
           }
+        ],
+        "links": [
+          { "id": "diagram-render", "from": "flowmap-js", "to": "usecase-html", "label": "renders" }
         ]
       },
-      store: {
-        description: "File-backed persistence: one JSON array per collection, safe writes, id assignment.",
-        groups: [
+      "data": {
+        "groups": [
           {
-            name: "Store",
-            row: 1,
-            column: 3,
-            blocks: [
-              { id: "resource-store", name: "ResourceStore", ref: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceStore.java" },
-              { id: "store-test", name: "ResourceStoreTest", ref: "project/resource/resource-api/src/test/java/com/example/resource/api/ResourceStoreTest.java" }
+            "name": "Data load",
+            "row": 0,
+            "column": 3,
+            "blocks": [
+              { "id": "data-index", "name": "index.html", "ref": "index.html" },
+              { "id": "modules-data-js", "name": "modules-data.js", "ref": "assets/modules-data.js" }
             ]
           },
           {
-            name: "Disk",
-            row: 1,
-            column: 4,
-            blocks: [
-              { id: "collection-json", name: "<collection>.json", ref: "data/resources/<collection>.json" }
+            "name": "Data use",
+            "row": 1,
+            "column": 3,
+            "blocks": [
+              { "id": "spec-modules", "name": "SPEC_MODULES", "ref": "modules, contracts, use cases, relations" },
+              { "id": "data-main-view", "name": "main-view.js", "ref": "../../skills/spec-driven-dev/assets/main-view/main-view.js" },
+              { "id": "data-modules-map", "name": "modules-map.js", "ref": "../../skills/spec-driven-dev/assets/modules-map/modules-map.js" }
             ]
           }
         ],
-        links: [
-          { id: "store-write", from: "resource-store", to: "collection-json", label: "atomic write" }
-        ],
-        useCases: [
+        "useCases": [
           {
-            id: "UC-8",
-            name: "Assign id",
-            steps: [
-              { block: "resource-store", label: "Create reuses the document id or adds a UUID" }
+            "id": "UC-8",
+            "name": "Load modules",
+            "steps": [
+              { "block": "data-index", "label": "index.html loads modules-data.js" },
+              { "block": "modules-data-js", "label": "The script defines SPEC_MODULES" },
+              { "block": "spec-modules", "label": "Registry holds modules, contracts, use cases, relations" }
             ]
           },
           {
-            id: "UC-9",
-            name: "Persist collection",
-            steps: [
-              { blocks: ["resource-store", "collection-json"], label: "One JSON file per collection; a missing file reads empty" }
-            ]
-          },
-          {
-            id: "UC-10",
-            name: "Atomic write",
-            steps: [
-              { link: "store-write", label: "Temp file then move with REPLACE_EXISTING" }
-            ]
-          },
-          {
-            id: "UC-11",
-            name: "Validate collection",
-            steps: [
-              { block: "resource-store", label: "Rejects names outside [A-Za-z0-9_-]{1,64}" }
+            "id": "UC-9",
+            "name": "Load contract fragments",
+            "steps": [
+              { "block": "spec-modules", "label": "Registry is read from the global" },
+              { "block": "data-main-view", "label": "main-view builds module and contract UI" },
+              { "block": "data-modules-map", "label": "modules-map builds nodes and edges" }
             ]
           }
+        ],
+        "links": [
+          { "id": "data-load", "from": "data-index", "to": "modules-data-js", "label": "loads" },
+          { "id": "data-define", "from": "modules-data-js", "to": "spec-modules", "label": "defines" },
+          { "id": "data-main", "from": "spec-modules", "to": "data-main-view", "label": "contracts" },
+          { "id": "data-map", "from": "spec-modules", "to": "data-modules-map", "label": "relations" }
         ]
       }
     }

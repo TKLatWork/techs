@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modules map</title>
+<link rel="stylesheet" href="https://cdn.muicss.com/mui-0.10.3/css/mui.min.css">
+<link rel="stylesheet" href="../../../../skills/base-html/assets/base.css">
+<link rel="stylesheet" href="../../../../skills/base-html/assets/flowmap/flowmap.css">
+<link rel="stylesheet" href="../../../../skills/spec-driven-dev/assets/modules-map/modules-map.css">
+<script>
+  if (window.self !== window.top) document.documentElement.classList.add("embedded");
+</script>
+</head>
+<body>
+
+<div class="mui-container doc">
+  <div class="mui-panel">
+    <h1 id="modules-map-title">Modules map</h1>
+    <p class="shortname">Spec modules and their relations</p>
+    <div id="modules-map-root"></div>
+  </div>
+</div>
+
+<script src="../modules-data.js"></script>
+<script src="../../../../skills/base-html/assets/flowmap/flowmap.js"></script>
+<script src="../../../../skills/spec-driven-dev/assets/modules-map/modules-map.js"></script>
+
+</body>
+</html>

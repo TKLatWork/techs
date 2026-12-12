@@ -1,94 +1,84 @@
 window.SPEC_DOC = {
-  title: "Resource change (sdd)",
+  title: "Spec-driven development — SDD change",
   shortName: "Doc-Sdd",
   meta: {
     version: "0.1.0",
     shortName: "Doc-Sdd",
-    approval: true
+    approval: false
   },
   terminology: [
-    { term: "Change", meaning: "This proposal, stored under doc/spec-changes/sdd/; it targets project/resource." },
-    { term: "Resource", meaning: "A JSON document stored in a named collection." },
-    { term: "Collection", meaning: "A named JSON file under the store directory; its name matches [A-Za-z0-9_-]{1,64}." },
-    { term: "Store", meaning: "The file-backed persistence layer implemented by ResourceStore." },
-    { term: "Contract", meaning: "The agreed API, model, or UI behavior of a module; use cases and tests derive from it." }
+    { term: "Spec", meaning: "The document for a spec-module and the rules it follows." },
+    { term: "Spec Module", meaning: "A module of functionality and the parent of spec-contracts." },
+    { term: "Spec Contract", meaning: "The agreement of a spec-module, such as a draft UI, API definition, or model." },
+    { term: "Change", meaning: "A spec change folder under doc/spec-changes/<name>/ with data files and thin shells." },
+    { term: "Spec data file", meaning: "assets/spec.data.js, assigning window.SPEC_DOC with the spec content." },
+    { term: "Nav data file", meaning: "assets/modules-data.js, assigning window.SPEC_MODULES with tabs, modules, contracts, and views." }
   ],
   rules: [
-    "The change targets project/resource only; do not add modules or move existing files.",
-    "The change and every contract need explicit user approval before implementation.",
-    "Each contract owns its use cases; tests are written from those use cases.",
-    "The REST paths and collection-name rule are the contract; implementation details stay behind them.",
-    "One collection is one <collection>.json file in the configured store directory."
+    "Use HTML by default; Markdown is an option.",
+    "Each spec-module pairs with a spec doc.",
+    "The change holds only data files and thin shells; the renderer, schema, and main-view runtime stay shared under doc/skills/spec-driven-dev.",
+    "Nav tabs and contract views come from assets/modules-data.js, never hardcoded in HTML.",
+    "A contract must have use cases; testing is based on the use cases, and the use cases are based on the contract.",
+    "A change is not implemented until it has user approval.",
+    "Follow doc/rule/document-manage.md."
   ],
   summary: {
-    name: "Resource change (sdd)",
-    module: "project/resource",
+    name: "Spec-driven development",
+    module: "spec-driven-dev",
     version: "0.1.0"
   },
   contracts: [
     {
-      name: "REST API",
-      spec: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceController.java",
+      name: "Entry",
+      spec: "skills/spec-driven-dev/SKILL.md",
       version: "0.1.0",
       approval: false,
-      description: "Generic JSON CRUD endpoints under /api/resources, backed by the store.",
+      description: "Outside entry: browser/user loads index.html and the module selector opens a module view.",
       useCases: [
-        { id: "UC-1", behavior: "GET /api/resources returns the sorted collection names that map to valid <collection>.json files." },
-        { id: "UC-2", behavior: "GET /api/resources/{collection} returns every document in that collection; an unknown collection returns an empty list." },
-        { id: "UC-3", behavior: "GET /api/resources/{collection}/{id} returns the document, or 404 when no document has that id." },
-        { id: "UC-4", behavior: "POST /api/resources/{collection} assigns an id when missing and returns 201 with the stored document." },
-        { id: "UC-5", behavior: "PUT /api/resources/{collection}/{id} replaces the document, keeps the path id, returns 200, or 404 when the id is absent." },
-        { id: "UC-6", behavior: "DELETE /api/resources/{collection}/{id} removes the document and returns 204, or 404 when the id is absent." },
-        { id: "UC-7", behavior: "Any request with a collection name outside [A-Za-z0-9_-]{1,64} returns 400 with an {\"error\": message} body." }
-      ],
-      notes: "Draft. Paths and status codes are the contract; the payload stays an untyped JSON object."
+        { id: "UC-1", behavior: "Browser or user opens index.html and the entry page loads." },
+        { id: "UC-2", behavior: "The module selector opens the selected module view." }
+      ]
     },
     {
-      name: "Store",
-      spec: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceStore.java",
+      name: "Views",
+      spec: "skills/spec-driven-dev/assets/main-view",
       version: "0.1.0",
       approval: false,
-      description: "File-backed persistence: one JSON array per collection, safe writes, id assignment.",
+      description: "Composes overview cards and module tabs; reads modules-data and embeds module views.",
       useCases: [
-        { id: "UC-8", behavior: "Create reuses the document id when present, otherwise adds a random UUID string." },
-        { id: "UC-9", behavior: "Each collection is one <collection>.json file; a missing file reads as an empty list." },
-        { id: "UC-10", behavior: "Writes go to a temporary file, then move to the target with REPLACE_EXISTING, falling back when ATOMIC_MOVE is unsupported." },
-        { id: "UC-11", behavior: "The store rejects collection names outside [A-Za-z0-9_-]{1,64} before building a path." }
-      ],
-      notes: "Draft. ResourceStoreTest already covers UC-8 through UC-11."
+        { id: "UC-3", behavior: "The entry opens the main view and overview cards render." },
+        { id: "UC-4", behavior: "Selecting a module opens the module panel and its UseCase tab." },
+        { id: "UC-5", behavior: "The modules map tab renders contracts and use cases." }
+      ]
     },
     {
-      name: "Web editor",
-      spec: "project/resource/resource-web/frontend/src/App.jsx",
+      name: "Diagram",
+      spec: "skills/spec-driven-dev/assets/usecase-diagram",
       version: "0.1.0",
       approval: false,
-      description: "React editor: pick a collection, query documents, edit JSON, create, save, and delete.",
+      description: "Renders contract fragments with the shared usecase-diagram runtime and FlowMap.",
       useCases: [
-        { id: "UC-12", behavior: "Query loads the collection with GET and reports the document count in the status line." },
-        { id: "UC-13", behavior: "Create parses the editor JSON, POSTs it, selects the returned document, and reloads the list." },
-        { id: "UC-14", behavior: "Save PUTs the selected document id and reloads the list." },
-        { id: "UC-15", behavior: "Delete removes the selected document, clears the selection, and reloads the list." },
-        { id: "UC-16", behavior: "Failures and missing selection are reported in the status line instead of throwing." }
-      ],
-      notes: "Draft. The UI never invents endpoints; it calls the REST API contract."
+        { id: "UC-6", behavior: "The diagram page loads the contract and FlowMap renders groups and links." },
+        { id: "UC-7", behavior: "A contract query parameter scopes the rendered fragment." }
+      ]
     },
     {
-      name: "Hosting and wiring",
-      spec: "project/resource/resource-api/src/main/java/com/example/resource/api/ResourceWebController.java",
+      name: "Data",
+      spec: "assets/modules-data.js",
       version: "0.1.0",
       approval: false,
-      description: "Serves the built editor and wires the store directory into the application.",
+      description: "modules-data.js defines SPEC_MODULES; the shared main-view and modules-map runtimes read it.",
       useCases: [
-        { id: "UC-17", behavior: "/resource and /resource/ forward to /resource/index.html served from the jar." },
-        { id: "UC-18", behavior: "Auto-configuration creates ResourceStore from ${resource.store.dir:./data/resources}." },
-        { id: "UC-19", behavior: "The Maven build runs the Node check, npm ci, and npm build, then copies frontend/dist into the jar." }
+        { id: "UC-8", behavior: "index.html loads modules-data.js, which defines SPEC_MODULES." },
+        { id: "UC-9", behavior: "The registry is read by main-view.js and modules-map.js to build the UI." }
       ],
-      notes: "Draft. ResourceApiAutoConfiguration and the resource-web pom provide the wiring and build."
+      notes: "This change is pending user approval before implementation."
     }
   ],
   usecase: {
-    src: "assets/usecase-diagram/index.html",
-    note: "Full resource module diagram; every use case above is playable with Prev/Play/Next.",
+    src: "usecase-diagram/index.html",
+    note: "Full module diagram composed from the entry, views, diagram, and data contract fragments.",
     height: 560
   }
 };
