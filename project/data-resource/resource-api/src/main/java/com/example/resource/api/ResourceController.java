@@ -1,5 +1,6 @@
 package com.example.resource.api;
 
+import com.example.resource.api.storage.Storage;
 import com.example.resource.contract.ResourceApi;
 import com.example.resource.contract.model.ResourceDocument;
 import com.example.resource.contract.model.ResourceQuery;
@@ -23,25 +24,25 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/resources")
+@RequestMapping("/data-resource/api")
 public class ResourceController implements ResourceApi {
 
-  private final ResourceStore store;
+  private final Storage storage;
 
-  public ResourceController(ResourceStore store) {
-    this.store = store;
+  public ResourceController(Storage storage) {
+    this.storage = storage;
   }
 
   @GetMapping
   public List<String> apps() throws IOException {
-    return store.apps();
+    return storage.apps();
   }
 
   @GetMapping("/{app}")
   public List<ResourceDocument> findAll(
       @PathVariable String app,
       @ModelAttribute ResourceQuery query) throws IOException {
-    return store.findAll(app, query);
+    return storage.findAll(app, query);
   }
 
   @GetMapping("/{app}/page")
@@ -50,7 +51,7 @@ public class ResourceController implements ResourceApi {
       @ModelAttribute ResourceQuery query,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) throws IOException {
-    return store.findPage(app, query, page, size);
+    return storage.findPage(app, query, page, size);
   }
 
   @GetMapping("/{app}/options")
@@ -58,21 +59,21 @@ public class ResourceController implements ResourceApi {
       @PathVariable String app,
       @RequestParam String field,
       @ModelAttribute ResourceQuery query) throws IOException {
-    return store.options(app, field, query);
+    return storage.options(app, field, query);
   }
 
   @PostMapping("/{app}")
   public ResponseEntity<ResourceDocument> create(
       @PathVariable String app,
       @RequestBody ResourceDocument document) throws IOException {
-    return ResponseEntity.status(HttpStatus.CREATED).body(store.create(app, document));
+    return ResponseEntity.status(HttpStatus.CREATED).body(storage.create(app, document));
   }
 
   @GetMapping("/{app}/{id}")
   public ResponseEntity<ResourceDocument> findById(
       @PathVariable String app,
       @PathVariable String id) throws IOException {
-    return store.findById(app, id)
+    return storage.findById(app, id)
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
@@ -82,7 +83,7 @@ public class ResourceController implements ResourceApi {
       @PathVariable String app,
       @PathVariable String id,
       @RequestBody ResourceDocument document) throws IOException {
-    return store.update(app, id, document)
+    return storage.update(app, id, document)
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
@@ -91,7 +92,7 @@ public class ResourceController implements ResourceApi {
   public ResponseEntity<Void> delete(
       @PathVariable String app,
       @PathVariable String id) throws IOException {
-    return store.delete(app, id)
+    return storage.delete(app, id)
         ? ResponseEntity.noContent().build()
         : ResponseEntity.notFound().build();
   }

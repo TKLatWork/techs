@@ -6,8 +6,8 @@ window.USECASE_DOC = {
     "approval": false
   },
   "terminology": [
-    { "term": "Resource", "meaning": "The target module: generic JSON CRUD over a file-backed store." },
-    { "term": "App", "meaning": "The application namespace; one <app>.json file holds its documents." },
+    { "term": "Resource", "meaning": "The target module: generic JSON CRUD over an embedded document store." },
+    { "term": "App", "meaning": "The application namespace; documents are scoped by app in Nitrite." },
     { "term": "Type", "meaning": "A document kind stored in ResourceDocument.type." },
     { "term": "Document", "meaning": "One JSON object in an app, identified by id and carrying app/type metadata." },
     { "term": "Stage", "meaning": "A named background band; horizontal stages are rows, vertical stages are columns." },
@@ -68,7 +68,7 @@ window.USECASE_DOC = {
       { "name": "Store", "orientation": "vertical" }
     ],
     "links": [
-      { "id": "web-api", "from": "u-app", "to": "a-controller", "label": "calls /api/resources" },
+      { "id": "web-api", "from": "u-app", "to": "a-controller", "label": "calls /data-resource/api" },
       { "id": "api-store", "from": "a-controller", "to": "s-store", "label": "delegates" }
     ],
     "contracts": {
@@ -138,12 +138,12 @@ window.USECASE_DOC = {
             "row": 1,
             "column": 1,
             "blocks": [
-              { "id": "a-endpoint", "name": "GET /api/resources", "ref": "ResourceController.java#apps" },
+              { "id": "a-endpoint", "name": "GET /data-resource/api", "ref": "ResourceController.java#apps" },
               { "id": "a-list", "name": "GET /{app}", "ref": "ResourceController.java#findAll" },
               { "id": "a-page", "name": "GET /{app}/page", "ref": "ResourceController.java#findPage" },
               { "id": "a-options", "name": "GET /{app}/options", "ref": "ResourceController.java#options" },
               { "id": "a-filter", "name": "Query params", "ref": "ResourceController.java#findAll" },
-              { "id": "a-web", "name": "GET /resource", "ref": "ResourceWebController.java" }
+              { "id": "a-web", "name": "GET /data-resource", "ref": "ResourceWebController.java" }
             ]
           }
         ],
@@ -230,12 +230,13 @@ window.USECASE_DOC = {
       "store": {
         "groups": [
           {
-            "name": "Store",
+            "name": "Storage",
             "row": 0,
             "column": 2,
             "blocks": [
-              { "id": "s-store", "name": "ResourceStore", "ref": "ResourceStore.java" },
-              { "id": "s-name", "name": "App name", "ref": "ResourceStore.java#validate" }
+              { "id": "s-store", "name": "NitriteStorage", "ref": "api/storage/NitriteStorage.java" },
+              { "id": "s-storage", "name": "Storage", "ref": "api/storage/Storage.java" },
+              { "id": "s-name", "name": "App name", "ref": "api/storage/NitriteStorage.java#filter" }
             ]
           },
           {
@@ -243,37 +244,38 @@ window.USECASE_DOC = {
             "row": 1,
             "column": 2,
             "blocks": [
-              { "id": "s-file", "name": "<app>.json", "ref": "data/resources" },
-              { "id": "s-atomic", "name": "Atomic write", "ref": "ResourceStore.java#write" }
+              { "id": "s-file", "name": "resources.db", "ref": "data/resources/resources.db" },
+              { "id": "s-atomic", "name": "Nitrite commit", "ref": "api/storage/NitriteStorage.java#write" }
             ]
           }
         ],
         "useCases": [
           {
             "id": "UC-6",
-            "name": "Read app",
+            "name": "Read documents",
             "steps": [
-              { "block": "s-file", "label": "Store reads the app file" },
-              { "block": "s-store", "label": "Documents are returned" }
+              { "block": "s-file", "label": "Storage reads resources.db" },
+              { "block": "s-store", "label": "Matching documents are returned" }
             ]
           },
           {
             "id": "UC-7",
-            "name": "Write app",
+            "name": "Write documents",
             "steps": [
-              { "block": "s-store", "label": "Store applies create, update, or delete" },
-              { "block": "s-atomic", "label": "App file is written atomically" }
+              { "block": "s-store", "label": "Storage inserts, updates, or removes" },
+              { "block": "s-atomic", "label": "Nitrite commit persists the change" }
             ]
           },
           {
             "id": "UC-8",
-            "name": "Reject invalid name",
+            "name": "Validate app",
             "steps": [
               { "block": "s-name", "label": "Unsafe app name is rejected" }
             ]
           }
         ],
         "links": [
+          { "id": "s-implements", "from": "s-store", "to": "s-storage", "label": "implements" },
           { "id": "s-read", "from": "s-file", "to": "s-store", "label": "reads" },
           { "id": "s-write", "from": "s-store", "to": "s-atomic", "label": "writes" },
           { "id": "s-validate", "from": "s-store", "to": "s-name", "label": "validates" }

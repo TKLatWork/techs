@@ -1,6 +1,7 @@
 package com.example.resource.api;
 
-import tools.jackson.databind.ObjectMapper;
+import com.example.resource.api.storage.NitriteStorage;
+import com.example.resource.api.storage.Storage;
 import java.io.IOException;
 import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,9 +14,8 @@ import org.springframework.context.annotation.Import;
 public class ResourceApiAutoConfiguration {
 
   @Bean
-  public ResourceStore resourceStore(
-      ObjectMapper objectMapper,
+  public Storage storage(
       @Value("${resource.store.dir:./data/resources}") String directory) throws IOException {
-    return new ResourceStore(objectMapper, Path.of(directory));
+    return new NitriteStorage(Path.of(directory));
   }
 }

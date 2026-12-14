@@ -7,14 +7,14 @@ window.SPEC_DOC = {
     approval: false
   },
   terminology: [
-    { term: "Resource", meaning: "The target module: generic JSON CRUD over a file-backed store." },
-    { term: "App", meaning: "The application namespace; one <app>.json file holds its documents." },
+    { term: "Resource", meaning: "The target module: generic JSON CRUD over an embedded document store." },
+    { term: "App", meaning: "The application namespace; documents are scoped by app in Nitrite." },
     { term: "Type", meaning: "A document kind stored in ResourceDocument.type." },
     { term: "Document", meaning: "One JSON object in an app, identified by id and carrying app/type metadata." },
     { term: "Query", meaning: "ResourceQuery: meta/value filters plus sort orders for find operations." },
     { term: "Sort", meaning: "A SortOrder: a field plus asc/desc direction." },
-    { term: "Store", meaning: "ResourceStore, the file-backed read/write layer." },
-    { term: "API", meaning: "The Spring REST endpoints under /api/resources." },
+    { term: "Store", meaning: "Storage/NitriteStorage, the embedded document storage layer." },
+    { term: "API", meaning: "The Spring REST endpoints under /data-resource/api." },
     { term: "Web", meaning: "The React Resource Editor that calls the API." },
     { term: "Change", meaning: "A spec change folder under doc/spec-changes/<name>/ with data files and thin shells." }
   ],
@@ -35,18 +35,20 @@ window.SPEC_DOC = {
   contracts: [
     {
       id: "store",
-      name: "Store",
+      name: "Storage",
       spec: [
-        "../../../../project/data-resource/resource-api/src/main/java/com/example/resource/api/ResourceStore.java"
+        "../../../../project/data-resource/resource-api/src/main/java/com/example/resource/api/storage/Storage.java",
+        "../../../../project/data-resource/resource-api/src/main/java/com/example/resource/api/storage/NitriteStorage.java"
       ],
-      version: "0.1.0",
+      version: "0.2.0",
       approval: false,
-      description: "ResourceStore reads and writes one JSON file per app, assigns ids, and rejects unsafe app names.",
+      description: "Storage is the persistence port; NitriteStorage implements it with an embedded Nitrite MVStore database, scoped by app.",
       useCases: [
-        { id: "UC-6", behavior: "Read an app file into a list of documents." },
-        { id: "UC-7", behavior: "Create, update, or delete a document and write the app file atomically." },
+        { id: "UC-6", behavior: "Read documents for an app from Nitrite using the typed ResourceQuery." },
+        { id: "UC-7", behavior: "Create, update, or delete a document; the Nitrite commit persists the change." },
         { id: "UC-8", behavior: "Reject an app name that fails [A-Za-z0-9_-]{1,64}." }
-      ]
+      ],
+      notes: "Nitrite is an implementation detail behind the Storage port."
     },
     {
       id: "api",
@@ -61,40 +63,41 @@ window.SPEC_DOC = {
         "../../../../project/data-resource/resource-api/src/main/java/com/example/resource/contract/model/ResourceOptions.java",
         "../../../../project/data-resource/resource-api/src/test/java/com/example/resource/contract/ResourceApiTest.java"
       ],
-      version: "0.7.3",
+      version: "0.8.0",
       approval: false,
       description: "CRUD plus filtered, sorted, paged, and option queries over ResourceDocument (id, app, type, createdAt, updatedAt plus arbitrary fields); query, sort, page, and option models are part of the contract.",
       useCases: [
-        { id: "UC-1", behavior: "GET /api/resources returns the app names." },
-        { id: "UC-2", behavior: "GET /api/resources/{app} returns documents filtered by ResourceQuery and sorted by its sort orders." },
-        { id: "UC-3", behavior: "GET /api/resources/{app}/page?page=&size= returns ResourcePage (items, page, size, total, totalPages) for the filtered and sorted documents." },
-        { id: "UC-4", behavior: "GET /api/resources/{app}/options?field= returns ResourceOptions with distinct values of the field across the filtered documents." },
-        { id: "UC-5", behavior: "POST /api/resources/{app} assigns id if missing, app from the path, type from the body, and createdAt/updatedAt, returning 201 with the document." },
-        { id: "UC-6", behavior: "GET /api/resources/{app}/{id} returns the document or 404." },
-        { id: "UC-7", behavior: "PUT /api/resources/{app}/{id} keeps createdAt, refreshes updatedAt, keeps app from the path, and returns the document or 404." },
-        { id: "UC-8", behavior: "DELETE /api/resources/{app}/{id} returns 204 or 404." }
+        { id: "UC-1", behavior: "GET /data-resource/api returns the app names." },
+        { id: "UC-2", behavior: "GET /data-resource/api/{app} returns documents filtered by ResourceQuery and sorted by its sort orders." },
+        { id: "UC-3", behavior: "GET /data-resource/api/{app}/page?page=&size= returns ResourcePage (items, page, size, total, totalPages) for the filtered and sorted documents." },
+        { id: "UC-4", behavior: "GET /data-resource/api/{app}/options?field= returns ResourceOptions with distinct values of the field across the filtered documents." },
+        { id: "UC-5", behavior: "POST /data-resource/api/{app} assigns id if missing, app from the path, type from the body, and createdAt/updatedAt, returning 201 with the document." },
+        { id: "UC-6", behavior: "GET /data-resource/api/{app}/{id} returns the document or 404." },
+        { id: "UC-7", behavior: "PUT /data-resource/api/{app}/{id} keeps createdAt, refreshes updatedAt, keeps app from the path, and returns the document or 404." },
+        { id: "UC-8", behavior: "DELETE /data-resource/api/{app}/{id} returns 204 or 404." }
       ],
-      notes: "API contract tests are HTTP E2E via RestAssured in ResourceApiTest; the shared test base lives outside the contract (com.example.resource.support.ResourceApiTestBase) with server setup, store reset, and fixed UUIDs for repeatable data."
+      notes: "API contract tests are HTTP E2E via RestAssured in ResourceApiTest; tests stay in resource-api and run standalone there, while core-app Surefire scans the resource-api test-jar and runs the same UC-1..UC-8 cases against the hosted CoreApplication. Each case resets storage, uses test app \"test\", and seeds short random-ID data."
     },
     {
       id: "web",
       name: "Web",
       spec: [
-        "../../../../project/data-resource/resource-web/frontend/src/App.jsx"
+        "../../../../project/data-resource/resource-web/frontend/src/App.jsx",
+        "../../../../project/data-resource/resource-api/src/test/java/com/example/resource/web/ResourceWebContractTest.java"
       ],
-      version: "0.1.0",
+      version: "0.2.1",
       approval: false,
       description: "The React Resource Editor queries an app and creates, saves, and deletes documents through the API.",
       useCases: [
         { id: "UC-1", behavior: "Enter an app and Query to load its documents." },
         { id: "UC-2", behavior: "Select, edit, create, save, or delete a document as JSON." }
       ],
-      notes: "This change is pending user approval before implementation."
+      notes: "This change is pending user approval before implementation. Web contract tests use Playwright Java in resource-api; they run in resource-api's test phase and via the scanned test-jar in core-app. The Chrome binary is configured by chrome.bin in resource-api's application-test.properties (override with -Dchrome.bin=...); tests skip when it is missing, with no browser download."
     }
   ],
   usecase: {
     src: "usecase-diagram/index.html",
-    note: "Full module diagram composed from the Web, API, and Store contract fragments.",
+    note: "Full module diagram composed from the Web, API, and Storage contract fragments.",
     height: 560
   }
 };

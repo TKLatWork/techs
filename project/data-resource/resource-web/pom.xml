@@ -78,7 +78,7 @@
               <goal>copy-resources</goal>
             </goals>
             <configuration>
-              <outputDirectory>${project.build.outputDirectory}/META-INF/resources/resource</outputDirectory>
+              <outputDirectory>${project.build.outputDirectory}/META-INF/resources/data-resource</outputDirectory>
               <resources>
                 <resource>
                   <directory>frontend/dist</directory>

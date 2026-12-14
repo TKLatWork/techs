@@ -1,62 +1,54 @@
 ---
 name: base-html
-description: Provide the shared MUI-based HTML base and demo used by docs under doc/, so docs get consistent styling without per-doc CSS. Use when creating or restyling HTML docs, asking for an HTML base or template, or wanting MUI styling and imports for docs.
+description: Base HTML ground for docs under doc/. Provides the pinned Bootstrap 5 setup and blank skeleton to reuse when creating an HTML doc or when another skill needs a shared HTML base.
 ---
 
 # Base HTML
 
 ## Meta
-- Version: 0.4.0
+- Version: 1.2.0
 - ShortName: Doc-BaseHtml
 - Change must have user approval: True
 
 ## Terminology
 | Term | Meaning |
 | --- | --- |
-| Base HTML | The shared HTML skeleton in `assets/base.html` |
-| MUI | MUI CSS framework, imported from the pinned CDN |
-| Doc CSS | Project-owned base styles in `assets/base.css` |
-| FlowMap | Shared hybrid diagram library in `assets/flowmap` (HTML nodes + SVG links) |
+| Base HTML | The blank Bootstrap skeleton defined below |
+| Doc | Any HTML document under `doc/` or produced by another skill |
 
 ## Rules
-- Every HTML doc under `doc/` links the pinned MUI CSS and the shared Doc CSS; do not copy those styles into the doc.
-- Per-doc CSS is a last resort; prefer MUI classes and the shared base.
-- Keep the demo to one button; do not add other demo controls.
-- Keep the required sections on top, after the doc name: Meta, Terminology, Rules.
-- Pin the MUI version; upgrade every doc together when it changes.
-- Diagrams use the shared FlowMap library in `assets/flowmap`; do not hand-roll SVG layout.
+- Reuse the pinned Bootstrap CSS and JS bundle; do not copy or fork the base.
+- Use Bootstrap classes; add per-doc CSS only as a last resort.
+- Upgrade Bootstrap in the base and every doc together.
+- Keep the skeleton blank; do not add sample content.
+- Put Meta, Terminology, Rules after the doc name, in that order.
 
 ## Quick start
 
-1. Copy [assets/base.html](assets/base.html) to the target doc path, or reuse its head.
-2. Import the pinned MUI CSS and the Doc CSS:
+Copy this skeleton and put content inside `.card-body`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.muicss.com/mui-0.10.3/css/mui.min.css">
-<link rel="stylesheet" href="base.css">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc — &lt;Title&gt;</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+</head>
+<body>
+<div class="container my-4">
+  <div class="card">
+    <div class="card-body">
+    </div>
+  </div>
+</div>
+</body>
+</html>
 ```
 
-3. Write content with MUI classes; keep the doc free of layout and theme CSS.
-4. Replace the sample Meta, Terminology, Rules, and Summary sections with the real ones.
-
 ## Layout
-
-- Wrap the page in `<div class="mui-container doc">`.
-- Put the content in `<div class="mui-panel">`.
-- Use `<h1>` for the doc name and `<h2>` for the required sections.
-- Collapse long rule lists with `<details><summary>Rules</summary>...</details>`.
-
-## Components
-
-- Tables: `class="mui-table mui-table--bordered"`.
-- Buttons: `class="mui-btn mui-btn--primary mui-btn--raised"`.
-- Panels: `class="mui-panel"` inside `class="mui-container"`.
-- Secondary text: `class="mui--text-dark-secondary"`.
-
-## Checklist
-
-- [ ] MUI CSS and Doc CSS imported; no duplicated per-doc CSS
-- [ ] Required sections present in order: Meta, Terminology, Rules
-- [ ] Content uses MUI classes instead of custom styles
-- [ ] Exactly one demo button remains in the base
-- [ ] MUI version pinned
+- Page: `.container.my-4` > `.card` > `.card-body`.
+- Headings: `<h1>` for the doc name, `<h2>` for the required sections.
+- Long rule lists: `<details><summary>Rules</summary>...</details>`.

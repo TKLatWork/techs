@@ -2,7 +2,7 @@
  * Contract: API
  * File: ResourceApi
  * Spec: doc/spec-changes/sdd/assets/spec.data.js#api
- * Version: 0.7.3
+ * Version: 0.8.0
  * Change requires user approval.
  */
 package com.example.resource.contract;
@@ -16,7 +16,7 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 /**
- * Contract for the generic JSON resource API served under /api/resources.
+ * Contract for the generic JSON resource API served under /data-resource/api.
  *
  * <p>Documents are grouped by {@code app}. Find and option operations accept a typed
  * {@link ResourceQuery} covering meta fields, document value filters, and sort orders. The

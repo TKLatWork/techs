@@ -10,7 +10,7 @@ export default function App() {
   const [status, setStatus] = useState("");
 
   function url(id) {
-    const base = `/api/resources/${encodeURIComponent(app)}`;
+    const base = `/data-resource/api/${encodeURIComponent(app)}`;
     return id ? `${base}/${encodeURIComponent(id)}` : base;
   }
 

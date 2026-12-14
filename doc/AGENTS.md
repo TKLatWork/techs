@@ -11,4 +11,5 @@ Short map of what each folder under `doc/` is for and who it serves.
 ## Current spec changes
 
 - `spec-changes/sdd/` — targets the data-resource module (`project/data-resource`).
+- `spec-changes/package-host/` — plan for the package host module (`project/package-platform`).
 - `spec-changes/json-driven/` — plan for making samples JSON-driven and copyable.

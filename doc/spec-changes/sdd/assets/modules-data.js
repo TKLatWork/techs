@@ -13,17 +13,17 @@ window.SPEC_MODULES = {
     {
       id: "data-resource",
       name: "Data Resource",
-      summary: "Generic JSON CRUD: a file-backed store, a Spring REST API, and a React editor.",
+      summary: "Generic JSON CRUD: an embedded Nitrite document store, a Spring REST API, and a React editor.",
       skill: "../../../project/data-resource/pom.xml",
       contracts: [
         {
           id: "store",
-          name: "Store",
-          description: "ResourceStore reads and writes one JSON file per app, assigns ids, and rejects unsafe app names.",
+          name: "Storage",
+          description: "Storage is the persistence port; NitriteStorage persists ResourceDocuments in an embedded Nitrite MVStore database, scoped by app.",
           useCases: [
-            { id: "UC-6", name: "Read app" },
-            { id: "UC-7", name: "Write app" },
-            { id: "UC-8", name: "Reject invalid name" }
+            { id: "UC-6", name: "Read documents" },
+            { id: "UC-7", name: "Write documents" },
+            { id: "UC-8", name: "Validate app" }
           ],
           views: [
             { id: "spec", name: "Spec", src: "assets/spec.html?contract=store" },

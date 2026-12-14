@@ -2,7 +2,7 @@
  * Contract: API
  * File: ResourceOptions
  * Spec: doc/spec-changes/sdd/assets/spec.data.js#api
- * Version: 0.7.3
+ * Version: 0.8.0
  * Change requires user approval.
  */
 package com.example.resource.contract.model;

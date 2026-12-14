@@ -1,0 +1,307 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc 鈥?Package Host Change</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../skills/diagram-stage-components/assets/diagram.css">
+<link rel="stylesheet" href="assets/modules-tab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js" defer></script>
+</head>
+<body>
+<div class="container my-4">
+  <div class="card">
+    <div class="card-body">
+      <h1>Package Host</h1>
+
+      <ul class="nav nav-tabs" id="package-host-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-info-btn" data-bs-toggle="tab" data-bs-target="#tab-info" type="button" role="tab" aria-controls="tab-info" aria-selected="true">Info</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-map-btn" data-bs-toggle="tab" data-bs-target="#tab-map" type="button" role="tab" aria-controls="tab-map" aria-selected="false">Modules Map</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-modules-btn" data-bs-toggle="tab" data-bs-target="#tab-modules" type="button" role="tab" aria-controls="tab-modules" aria-selected="false">Modules</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-plan-btn" data-bs-toggle="tab" data-bs-target="#tab-plan" type="button" role="tab" aria-controls="tab-plan" aria-selected="false">Implementation Plan</button>
+        </li>
+        <li class="nav-item ms-auto d-flex align-items-center py-1" role="presentation">
+          <label for="module-select" class="visually-hidden">Select module</label>
+          <select id="module-select" class="form-select form-select-sm" aria-label="Select module" style="min-width: 200px;"></select>
+        </li>
+      </ul>
+
+      <div class="tab-content mt-3">
+        <div class="tab-pane fade show active" id="tab-info" role="tabpanel" aria-labelledby="tab-info-btn">
+
+          <h2>Meta</h2>
+          <ul>
+            <li>Version: 0.4.0</li>
+            <li>ShortName: Doc-PkgHost</li>
+            <li>Change must have user approval: True</li>
+            <li>Status: Contracts frozen (v0.1.0); implementation and tests complete</li>
+          </ul>
+
+          <h2>Terminology</h2>
+          <table class="table table-sm">
+            <thead>
+              <tr><th>Term</th><th>Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Package</td><td>Versioned ZIP bundle with a manifest; type is <code>static</code> or <code>groovy</code>.</td></tr>
+              <tr><td>Package ID</td><td>Stable logical name of a package across versions.</td></tr>
+              <tr><td>Version</td><td>Immutable package release identified by semantic version.</td></tr>
+              <tr><td>Active version</td><td>The single loaded version served under the package URL.</td></tr>
+              <tr><td>Provider</td><td>Package storage port; first implementation is folder-based.</td></tr>
+              <tr><td>Host</td><td>Runtime serving a package at its URL: static files or Groovy execution.</td></tr>
+              <tr><td>Workspace</td><td>Persistent directory per package/version for backend package data.</td></tr>
+              <tr><td>Request log</td><td>Per-request record for backend packages: route, status, timing, errors, log lines.</td></tr>
+            </tbody>
+          </table>
+
+          <h2>Rules</h2>
+          <ul>
+            <li>This change targets <code>project/package-platform</code> (<code>platform-api</code> and <code>platform-web</code>).</li>
+            <li>Packages are delivered as ZIP files and validated before storage.</li>
+            <li>A package is one of two types: static HTML package or Groovy backend package.</li>
+            <li>Only the active version of a package is served at the default host URL.</li>
+            <li>Package versions are immutable; update means submit a new version and optionally switch to it.</li>
+            <li>Package storage is behind a provider port; the first provider is folder-based.</li>
+            <li>Every backend package request records a request log and has an isolated workspace directory.</li>
+            <li>Package host runtime data must use the repository <code>data/</code> folder with a dedicated subfolder <code>data/package-host/</code>.</li>
+            <li>Implementation is deferred; this change only defines the plan and module contracts.</li>
+          </ul>
+
+          <h2>Content</h2>
+
+          <h3>Summary</h3>
+          <table class="table table-sm">
+            <tbody>
+              <tr><th>Change</th><td>package-host</td></tr>
+              <tr><th>Target module</th><td><code>project/package-platform</code></td></tr>
+              <tr><th>Status</th><td>Implemented / tests passing</td></tr>
+              <tr><th>Goal</th><td>Host uploaded static or Groovy packages under URL patterns, manage versions and lifecycle through an API and UI, and inspect backend request logs and workspace data.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Scope</h3>
+          <div class="row">
+            <div class="col-md-6">
+              <h4 class="h6">In scope</h4>
+              <ul>
+                <li>ZIP upload with manifest/archive validation and immutable versions.</li>
+                <li>Load, unload, and switch active version.</li>
+                <li>Static hosting and Groovy backend execution under <code>/p</code>.</li>
+                <li>Backend request logs and workspace inspection.</li>
+                <li>Admin API and React UI.</li>
+              </ul>
+            </div>
+            <div class="col-md-6">
+              <h4 class="h6">Out of scope for first delivery</h4>
+              <ul>
+                <li>Multi-tenant auth and authorization.</li>
+                <li>Remote/database providers and distributed workspaces.</li>
+                <li>Package marketplace, signing, or dependency resolution.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3>Package and host contract</h3>
+          <p>ZIP root contains <code>manifest.json</code> plus payload. Extraction rejects absolute paths, <code>..</code> traversal, symlinks, and oversize archives.</p>
+          <pre class="bg-body-tertiary p-3 rounded"><code>{
+  "id": "hello-app",
+  "name": "Hello App",
+  "version": "1.0.0",
+  "type": "static",
+  "entry": "index.html"
+}</code></pre>
+          <table class="table table-sm">
+            <thead><tr><th>Type</th><th>Entry</th><th>Host behavior</th></tr></thead>
+            <tbody>
+              <tr><td><code>static</code></td><td><code>index.html</code></td><td>Serves extracted files under the package URL prefix.</td></tr>
+              <tr><td><code>groovy</code></td><td><code>main.groovy</code></td><td>Runs per request with request, logger, and workspace bindings.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>URL patterns</h3>
+          <table class="table table-sm">
+            <thead><tr><th>Pattern</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>/platform/</code></td><td>Admin UI.</td></tr>
+              <tr><td><code>/api/packages/**</code></td><td>Admin API for packages, logs, and workspace.</td></tr>
+              <tr><td><code>/p/{packageId}/**</code></td><td>Hosted package using the active version.</td></tr>
+              <tr><td><code>/p/{packageId}@{version}/**</code></td><td>Pinned version access.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Lifecycle and storage</h3>
+          <ol>
+            <li><strong>Submit</strong>: validate ZIP and store immutable version.</li>
+            <li><strong>Load</strong>: validate and activate a version.</li>
+            <li><strong>Unload</strong>: clear active version; stored files remain.</li>
+            <li><strong>Switch</strong>: atomically change active version; rollback on failure.</li>
+          </ol>
+          <pre class="bg-body-tertiary p-3 rounded"><code>data/package-host/
+  packages/&lt;packageId&gt;/&lt;version&gt;/   manifest, archive, content
+  workspaces/&lt;packageId&gt;/&lt;version&gt;/
+  logs/&lt;packageId&gt;/&lt;version&gt;/requests.jsonl</code></pre>
+          <p>Default provider root: <code>data/package-host/</code>; configurable via <code>package-host.data-dir</code>.</p>
+
+          <h3>Testing approach</h3>
+          <ul>
+            <li>Tests follow contract use cases and are named by use case (UC-x per module), matching the Modules tab.</li>
+            <li>Backend tests use JUnit 5 and Spring Boot test slices/support; each test uses an isolated temp data root via <code>package-host.data-dir</code> and builds minimal static/Groovy ZIP fixtures in test code.</li>
+            <li><strong>Provider:</strong> manifest validation, traversal/symlink/size rejection, immutable version storage, file reads, workspace roots.</li>
+            <li><strong>Lifecycle and host:</strong> submit/duplicate rejection, load/unload/switch with rollback, active vs pinned URLs, static file serving, Groovy GET/POST with query/headers/body, missing/unloaded package errors.</li>
+            <li><strong>Observability:</strong> per-request log status/timing/log lines, filter/pagination, workspace list/read and path-traversal protection.</li>
+            <li><strong>Admin API:</strong> multipart upload, JSON contract responses, status codes for invalid/unknown/conflicting requests.</li>
+            <li><strong>Admin UI:</strong> Playwright contract tests live in <code>platform-api</code> test sources and boot the real app with <code>@SpringBootTest(RANDOM_PORT)</code> using built <code>platform-web</code> assets at <code>/platform/</code> and a temp <code>package-host.data-dir</code>. Headless Chrome uses the repo's <code>chrome.bin</code> assumption pattern; tests seed static and Groovy package ZIPs through the Admin API, clean fixtures per test, and cover UC-21/22/23 with role-based locators: upload ZIP, load/unload/switch state, request log detail, and workspace file preview.</li>
+            <li>Run through the Maven reactor with <code>mvn test</code>; keep fixtures small, deterministic, and cleaned up per test.</li>
+          </ul>
+
+          <h3>Open decisions</h3>
+          <ul>
+            <li>Manifest filename: <code>manifest.json</code> (confirm if <code>package.json</code> preferred).</li>
+            <li>Groovy request ABI will be finalized before runtime implementation.</li>
+            <li>Admin API/UI assumes trusted/local operator access in first delivery.</li>
+          </ul>
+
+        </div>
+
+        <div class="tab-pane fade" id="tab-map" role="tabpanel" aria-labelledby="tab-map-btn">
+          <h2>Modules Map</h2>
+          <p class="text-secondary small">
+            Hover a module for responsibilities and details. Click a module to focus its connections.
+          </p>
+          <div id="package-host-map"></div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-modules" role="tabpanel" aria-labelledby="tab-modules-btn">
+          <div id="module-detail"></div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-plan" role="tabpanel" aria-labelledby="tab-plan-btn">
+          <h2>Implementation Plan</h2>
+          <div class="d-flex flex-wrap gap-2 small mb-3">
+            <span class="badge plan-status-badge status-done">Done</span>
+            <span class="badge plan-status-badge status-in-progress">In progress</span>
+            <span class="badge plan-status-badge status-done">Done</span>
+          </div>
+
+          <div class="d-grid gap-3">
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">0. Contracts and tests</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Contracts frozen at v0.1.0; module shells created.</li>
+                <li>Contract tests implemented for UC-1 through UC-23.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">1. Foundation wiring</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Package-host properties: <code>package-host.data-dir</code>, default <code>data/package-host</code>.</li>
+                <li>Spring auto-configuration beans; replace placeholder package listing controller.</li>
+                <li>Target: test context starts cleanly with test config.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">2. Provider and lifecycle core</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li><code>FolderPackageProvider</code> and <code>PackageArchiveValidator</code> with ZIP/manifest/type/traversal/symlink/size checks.</li>
+                <li>Folder layout: <code>packages/&lt;id&gt;/&lt;version&gt;/{manifest.json,package.zip,content/}</code>.</li>
+                <li><code>PackageRegistry</code> and <code>PackageLifecycleService</code>: load, unload, atomic switch with rollback.</li>
+                <li>Target green: UC-3, UC-4, UC-5, UC-7, UC-8, UC-9, UC-11.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">3. Admin API</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>REST controller implementing <code>PackageAdminApi</code>: list, detail, upload, versions, load, unload, switch, delete.</li>
+                <li>Multipart upload and structured error mapping (<code>400/404/409</code>).</li>
+                <li>Target green: UC-1, UC-2, UC-6 and lifecycle/provider API paths.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">4. Static host routing</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Route <code>/p/{packageId}/**</code> active version and <code>/p/{packageId}@{version}/**</code> pinned version.</li>
+                <li>Static file serving with index fallback and path safety; unknown <code>404</code>, unloaded <code>409</code>.</li>
+                <li>Target green: UC-12, UC-14, UC-15.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">5. Groovy runtime and observability</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Groovy runtime with <code>handle(Map request, File workspace, Logger log)</code> ABI and script caching.</li>
+                <li>Workspace manager under <code>workspaces/&lt;id&gt;/&lt;version&gt;/</code>.</li>
+                <li>Request log store under <code>logs/&lt;id&gt;/&lt;version&gt;/requests.jsonl</code> plus logs/workspace APIs.</li>
+                <li>Target green: UC-13, UC-16, UC-17, UC-18, UC-19, UC-20.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">6. Admin UI</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>React UI: <code>Packages</code> heading, <code>Package ZIP</code> input and <code>Upload</code> action.</li>
+                <li>Package detail with version rows and <code>Load</code>, <code>Switch</code>, <code>Unload</code> actions.</li>
+                <li><code>Logs</code> and <code>Workspace</code> tabs with request detail and file preview; rebuild <code>frontend/dist</code>.</li>
+                <li>Target green: Playwright UC-21, UC-22, UC-23.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">7. Hardening</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Concurrency around active-version swap, archive limits, workspace traversal protections.</li>
+                <li>Log retention/size bounds and error cleanup.</li>
+                <li>Run full Maven reactor tests.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="assets/modules-data.js"></script>
+<script src="assets/modules-tab.js"></script>
+<script src="../../skills/diagram-stage-components/assets/diagram.js"></script>
+<script src="assets/modules-map.data.js"></script>
+<script src="assets/modules-map.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,810 @@
+window.PACKAGE_HOST_PLAN = {
+  change: "package-host",
+  version: "0.1.0",
+  shortName: "Doc-PkgHost",
+  targets: ["project/package-platform"],
+  urlPatterns: {
+    adminUi: "/platform/",
+    adminApi: "/api/packages/**",
+    hostActive: "/p/{packageId}/**",
+    hostPinned: "/p/{packageId}@{version}/**"
+  },
+  modules: [
+    {
+      id: "package-contracts",
+      name: "Package Contracts",
+      location: "platform-api/src/main/java/com/example/platform/contract/",
+      responsibility: "Public API interfaces and immutable package, lifecycle, request-log, and workspace models.",
+      contracts: ["PackageAdminApi", "PackageHostApi", "PackageProvider", "RequestLogApi", "WorkspaceApi"],
+      useCases: ["UC-1", "UC-2", "UC-3", "UC-4", "UC-5", "UC-6"],
+      requirements: [
+        "Define immutable models for package summary/detail, manifest, version, lifecycle state, request log entry, and workspace entry.",
+        "Define public interfaces for admin API, host resolution, package provider, request logs, and workspace access.",
+        "Keep contract types free of Spring and provider implementation dependencies.",
+        "Every contract file carries a versioned meta header and requires user approval for changes.",
+        "Contract models are shared by backend runtime, provider, admin API, and admin UI payloads."
+      ],
+      draftUi: {
+        title: "Contracts catalog",
+        description: "Read-only reference panel showing shared contract types and version metadata.",
+        html: `<div class="draft-mock">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <div class="mock-window h-100">
+                <div class="small text-secondary text-uppercase fw-semibold mb-2">Models</div>
+                <ul class="list-group list-group-flush small">
+                  <li class="list-group-item px-0 py-1">PackageManifest</li>
+                  <li class="list-group-item px-0 py-1">PackageSummary</li>
+                  <li class="list-group-item px-0 py-1">PackageVersion</li>
+                  <li class="list-group-item px-0 py-1">RequestLogEntry</li>
+                  <li class="list-group-item px-0 py-1">WorkspaceEntry</li>
+                </ul>
+              </div>
+            </div>
+            <div class="col-md-8">
+              <div class="mock-window h-100">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div>
+                    <div class="fw-semibold">PackageVersion</div>
+                    <div class="small text-secondary">Immutable release descriptor</div>
+                  </div>
+                  <span class="badge text-bg-light border">v0.1.0</span>
+                </div>
+                <div class="small text-secondary text-uppercase fw-semibold mb-1">Fields</div>
+                <div class="row row-cols-2 g-2 small">
+                  <div><code>id</code> package ID</div>
+                  <div><code>version</code> semantic version</div>
+                  <div><code>type</code> static | groovy</div>
+                  <div><code>entry</code> entry point</div>
+                  <div><code>state</code> stored | loaded | unloaded</div>
+                  <div><code>manifest</code> parsed manifest</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Package Contracts API Schema", version: "0.1.0", description: "Shared models used by all package-host APIs. Endpoint paths are defined by the owning module specs." },
+        paths: {},
+        components: {
+          schemas: {
+            PackageManifest: {
+              type: "object",
+              required: ["id", "name", "version", "type", "entry"],
+              properties: {
+                id: { type: "string" },
+                name: { type: "string" },
+                version: { type: "string" },
+                type: { type: "string", enum: ["static", "groovy"] },
+                entry: { type: "string" }
+              }
+            },
+            PackageVersion: {
+              type: "object",
+              required: ["id", "version", "type", "state"],
+              properties: {
+                id: { type: "string" },
+                version: { type: "string" },
+                type: { type: "string", enum: ["static", "groovy"] },
+                state: { type: "string", enum: ["STORED", "LOADED", "UNLOADED", "ERROR"] },
+                active: { type: "boolean" }
+              }
+            },
+            RequestLogEntry: {
+              type: "object",
+              properties: {
+                requestId: { type: "string" },
+                packageId: { type: "string" },
+                version: { type: "string" },
+                method: { type: "string" },
+                path: { type: "string" },
+                status: { type: "integer" },
+                durationMs: { type: "integer" },
+                timestamp: { type: "string", format: "date-time" },
+                error: { type: "string" }
+              }
+            },
+            WorkspaceEntry: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                directory: { type: "boolean" },
+                size: { type: "integer" },
+                modifiedAt: { type: "string", format: "date-time" }
+              }
+            }
+          }
+        }
+      },
+      interface: `public interface PackageAdminApi {
+  List<PackageSummary> listPackages();
+  PackageDetail getPackage(String packageId);
+  PackageVersion submitPackage(MultipartFile archive);
+  PackageVersion loadVersion(String packageId, String version);
+  void unloadPackage(String packageId);
+  PackageVersion switchVersion(String packageId, String version);
+}
+
+public interface PackageHostApi {
+  HostResponse handle(HostRequest request);
+}
+
+public interface PackageProvider {
+  PackageVersion store(PackageArchive archive);
+  List<PackageVersion> versions(String packageId);
+  Optional<PackageVersion> find(String packageId, String version);
+  List<PackageFile> readFiles(String packageId, String version);
+  Path workspaceRoot(String packageId, String version);
+  boolean remove(String packageId, String version);
+}`
+    },
+    {
+      id: "package-provider",
+      name: "Package Provider",
+      location: "platform-api/src/main/java/com/example/platform/provider/",
+      responsibility: "Provider port and folder-based implementation for validated ZIP storage, version listing, file access, and workspace roots.",
+      contracts: ["PackageProvider", "PackageArchiveValidator"],
+      useCases: ["UC-7", "UC-8", "UC-9", "UC-10", "UC-11"],
+      requirements: [
+        "Validate ZIP archives before storage: manifest present, manifest schema valid, type is static or groovy, entry exists, no absolute paths, no '..' traversal, and size limits respected.",
+        "Store immutable versions under packages/<packageId>/<version>/ with extracted content and original archive.",
+        "Reject duplicate package/version combinations.",
+        "Provide package file lookup and workspace root paths within the configured data directory.",
+        "Keep the provider behind a port so a future remote/database provider can replace the folder implementation."
+      ],
+      draftUi: {
+        title: "Provider storage view",
+        description: "Upload drop zone and folder-provider layout summary shown in the admin UI.",
+        html: `<div class="draft-mock">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <div class="mock-window h-100 border-dashed text-center py-4">
+                <div class="fw-semibold mb-1">Submit package ZIP</div>
+                <div class="small text-secondary">Drag a .zip file or choose a package archive</div>
+                <button class="btn btn-sm btn-primary mt-3" type="button">Choose ZIP</button>
+                <div class="small text-secondary mt-2">manifest.json required</div>
+              </div>
+            </div>
+            <div class="col-md-7">
+              <div class="mock-window h-100">
+                <div class="small text-secondary text-uppercase fw-semibold mb-2">Folder provider layout</div>
+                <pre class="small mb-0 bg-body-tertiary p-2 rounded">data/package-host/packages/
+  hello-app/
+    1.0.0/
+      manifest.json
+      package.zip
+      content/
+        index.html</pre>
+                <div class="d-flex gap-2 mt-2 small text-secondary">
+                  <span class="badge text-bg-success">ZIP valid</span>
+                  <span class="badge text-bg-light border">FolderPackageProvider</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Package Provider Storage API", version: "0.1.0", description: "Provider-facing view of stored versions exposed through the admin API." },
+        paths: {
+          "/api/packages/{id}/versions": {
+            get: {
+              summary: "List stored versions",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { "200": { description: "Stored versions", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/PackageVersion" } } } } } }
+            }
+          },
+          "/api/packages/{id}/versions/{version}": {
+            delete: {
+              summary: "Remove an inactive stored version",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "204": { description: "Removed" }, "409": { description: "Version is active" } }
+            }
+          }
+        },
+        components: {
+          schemas: {
+            PackageVersion: {
+              type: "object",
+              properties: { id: { type: "string" }, version: { type: "string" }, type: { type: "string" }, state: { type: "string" } }
+            }
+          }
+        }
+      },
+      interface: `public interface PackageProvider {
+  PackageVersion store(PackageArchive archive);
+  List<PackageVersion> versions(String packageId);
+  Optional<PackageVersion> find(String packageId, String version);
+  List<PackageFile> readFiles(String packageId, String version);
+  Optional<PackageFile> readFile(String packageId, String version, String relativePath);
+  Path workspaceRoot(String packageId, String version);
+  boolean remove(String packageId, String version);
+}
+
+public final class PackageArchiveValidator {
+  public PackageManifest validate(Path zipFile);
+}`
+    },
+    {
+      id: "package-lifecycle",
+      name: "Lifecycle Registry",
+      location: "platform-api/src/main/java/com/example/platform/runtime/",
+      responsibility: "Stored-version registry and atomic load/unload/switch active version with rollback on failure.",
+      contracts: ["PackageRegistry", "PackageLifecycleService"],
+      useCases: ["UC-3", "UC-4", "UC-5"],
+      requirements: [
+        "Track stored versions and the single active version per package ID in memory backed by provider state.",
+        "Load verifies runtime prerequisites before activating; failures keep previous active version.",
+        "Unload clears the active version but retains stored files.",
+        "Switch version atomically replaces the active version; rollback on failure.",
+        "Reject deleting or switching to versions that are missing or invalid."
+      ],
+      draftUi: {
+        title: "Package detail lifecycle controls",
+        description: "Version list with load, unload, switch, and active-version indicators.",
+        html: `<div class="draft-mock">
+          <div class="mock-window">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div>
+                <div class="fw-semibold">hello-app</div>
+                <div class="small text-secondary">static · active 1.2.0 · /p/hello-app/</div>
+              </div>
+              <button class="btn btn-sm btn-outline-danger" type="button">Unload</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Version</th><th>Type</th><th>State</th><th class="text-end">Action</th></tr></thead>
+                <tbody>
+                  <tr class="table-success">
+                    <td>1.2.0</td><td>static</td>
+                    <td><span class="badge text-bg-success">LOADED</span></td>
+                    <td class="text-end"><button class="btn btn-sm btn-outline-secondary" type="button" disabled>Active</button></td>
+                  </tr>
+                  <tr>
+                    <td>1.1.0</td><td>static</td>
+                    <td><span class="badge text-bg-light border">STORED</span></td>
+                    <td class="text-end"><button class="btn btn-sm btn-primary" type="button">Switch</button></td>
+                  </tr>
+                  <tr>
+                    <td>1.0.0</td><td>static</td>
+                    <td><span class="badge text-bg-light border">UNLOADED</span></td>
+                    <td class="text-end"><button class="btn btn-sm btn-primary" type="button">Load</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Package Lifecycle API", version: "0.1.0", description: "Load, unload, and switch active package versions." },
+        paths: {
+          "/api/packages/{id}/versions/{version}/load": {
+            post: {
+              summary: "Load a version as active",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "Loaded version" }, "404": { description: "Unknown package or version" } }
+            }
+          },
+          "/api/packages/{id}/unload": {
+            post: {
+              summary: "Unload active version",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { "204": { description: "Unloaded" } }
+            }
+          },
+          "/api/packages/{id}/switch": {
+            post: {
+              summary: "Switch active version",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["version"], properties: { version: { type: "string" } } } } } },
+              responses: { "200": { description: "Switched version" }, "409": { description: "Switch failed" } }
+            }
+          }
+        }
+      },
+      interface: `public interface PackageLifecycleService {
+  PackageState state(String packageId);
+  PackageVersion load(String packageId, String version);
+  void unload(String packageId);
+  PackageVersion switchVersion(String packageId, String version);
+  Optional<ActivePackage> active(String packageId);
+  Optional<ActivePackage> pinned(String packageId, String version);
+}`
+    },
+    {
+      id: "package-host-runtime",
+      name: "Host Runtime",
+      location: "platform-api/src/main/java/com/example/platform/host/",
+      responsibility: "Route /p/{id}/**, serve static packages, execute Groovy packages with request context, and map responses.",
+      contracts: ["PackageHostApi", "StaticPackageHost", "GroovyPackageHost", "GroovyPackageRunner"],
+      useCases: ["UC-12", "UC-13", "UC-14", "UC-15"],
+      requirements: [
+        "Resolve /p/{packageId}/** against the active version and /p/{packageId}@{version}/** against a pinned version.",
+        "Static packages serve extracted files with directory index fallback to manifest entry; relative assets work under the URL prefix.",
+        "Groovy packages execute entry script per request with RequestContext including method, path, query, headers, body, and workspace directory.",
+        "Groovy script response maps to status, headers, and body; uncaught errors return 500 and are logged.",
+        "Missing or unloaded packages return structured 404/409 errors without leaking filesystem paths."
+      ],
+      draftUi: {
+        title: "Hosted backend package preview",
+        description: "Host URL preview showing a Groovy package response and request metadata.",
+        html: `<div class="draft-mock">
+          <div class="mock-window">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <span class="badge text-bg-secondary">GET</span>
+              <div class="mock-url flex-grow-1 bg-body-tertiary border rounded px-2 py-1">/p/hello-groovy/users/42?verbose=1</div>
+              <button class="btn btn-sm btn-outline-primary" type="button">Open</button>
+            </div>
+            <div class="row g-2 small">
+              <div class="col-md-5">
+                <div class="border rounded p-2 h-100">
+                  <div class="fw-semibold mb-1">Request context</div>
+                  <div class="text-secondary">method: GET</div>
+                  <div class="text-secondary">package: hello-groovy@2.0.0</div>
+                  <div class="text-secondary">workspace: workspaces/hello-groovy/2.0.0</div>
+                </div>
+              </div>
+              <div class="col-md-7">
+                <div class="border rounded p-2 h-100">
+                  <div class="d-flex justify-content-between mb-1">
+                    <span class="fw-semibold">Response</span>
+                    <span class="badge text-bg-success">200 · 12 ms</span>
+                  </div>
+                  <pre class="small mb-0">{
+  "user": 42,
+  "cached": true
+}</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Package Host Runtime", version: "0.1.0", description: "Hosted package URL surface served at /p." },
+        paths: {
+          "/p/{packageId}/{path}": {
+            get: {
+              summary: "Serve a hosted package request",
+              parameters: [
+                { name: "packageId", in: "path", required: true, schema: { type: "string" } },
+                { name: "path", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: {
+                "200": { description: "Static file or Groovy response", content: { "text/html": { schema: { type: "string" } }, "application/json": { schema: { type: "object" } } } },
+                "404": { description: "Package or resource not found" },
+                "409": { description: "Package unloaded or version conflict" }
+              }
+            },
+            post: {
+              summary: "Handle a hosted backend package request",
+              parameters: [
+                { name: "packageId", in: "path", required: true, schema: { type: "string" } },
+                { name: "path", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "Groovy response" } }
+            }
+          }
+        }
+      },
+      interface: `public interface PackageHost {
+  HostResponse handle(HostRequest request);
+}
+
+public record RequestContext(
+    String requestId,
+    String packageId,
+    String version,
+    String method,
+    String path,
+    Map<String, String> query,
+    Map<String, List<String>> headers,
+    String body,
+    Path workspaceDir) {}
+
+public interface GroovyPackageRunner {
+  GroovyResponse execute(GroovyPackage pkg, RequestContext context);
+}`
+    },
+    {
+      id: "package-observability",
+      name: "Logs and Workspace",
+      location: "platform-api/src/main/java/com/example/platform/runtime/",
+      responsibility: "Per-request backend logs, workspace directory management, and safe workspace browsing.",
+      contracts: ["RequestLogStore", "WorkspaceManager", "WorkspaceService"],
+      useCases: ["UC-16", "UC-17", "UC-18", "UC-19", "UC-20"],
+      requirements: [
+        "Append one request log record per Groovy backend request including requestId, package/version, timestamp, method, path, status, duration, error, and captured log lines.",
+        "Support paginated log listing with filters for version, status range, method, path, and time.",
+        "Resolve a persistent workspace directory per package/version under the provider boundary.",
+        "Expose workspace listing and file read/download with path traversal protection and size limits.",
+        "Groovy request bindings expose workspace access and logger; log lines are associated with the request ID."
+      ],
+      draftUi: {
+        title: "Request logs and workspace inspector",
+        description: "Backend package observability view with request table and workspace file preview.",
+        html: `<div class="draft-mock">
+          <div class="row g-3">
+            <div class="col-md-7">
+              <div class="mock-window h-100">
+                <div class="d-flex justify-content-between mb-2">
+                  <span class="fw-semibold">Requests</span>
+                  <span class="small text-secondary">hello-groovy · v2.0.0</span>
+                </div>
+                <table class="table table-sm small mb-0">
+                  <thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Time</th><th>Duration</th></tr></thead>
+                  <tbody>
+                    <tr class="table-active"><td>GET</td><td>/p/hello-groovy/users/42</td><td><span class="badge text-bg-success">200</span></td><td>12:31:04</td><td>12 ms</td></tr>
+                    <tr><td>POST</td><td>/p/hello-groovy/orders</td><td><span class="badge text-bg-danger">500</span></td><td>12:30:51</td><td>48 ms</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <div class="mock-window h-100">
+                <div class="small text-secondary text-uppercase fw-semibold mb-2">Workspace</div>
+                <ul class="list-group list-group-flush small mb-2">
+                  <li class="list-group-item px-0 py-1">data/current.json</li>
+                  <li class="list-group-item px-0 py-1">logs/last-run.log</li>
+                </ul>
+                <pre class="small mb-0 bg-body-tertiary p-2 rounded">{
+  "visits": 14
+}</pre>
+              </div>
+            </div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Package Observability API", version: "0.1.0", description: "Backend request logs and workspace data inspection." },
+        paths: {
+          "/api/packages/{id}/logs": {
+            get: {
+              summary: "List backend request logs",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "query", schema: { type: "string" } },
+                { name: "status", in: "query", schema: { type: "integer" } },
+                { name: "page", in: "query", schema: { type: "integer", default: 0 } },
+                { name: "size", in: "query", schema: { type: "integer", default: 20 } }
+              ],
+              responses: { "200": { description: "Request log page" } }
+            }
+          },
+          "/api/packages/{id}/logs/{requestId}": {
+            get: {
+              summary: "Get request log detail",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "requestId", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "Request log entry with log lines" }, "404": { description: "Not found" } }
+            }
+          },
+          "/api/packages/{id}/workspace": {
+            get: {
+              summary: "List workspace directory",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "query", schema: { type: "string" } },
+                { name: "path", in: "query", schema: { type: "string", default: "" } }
+              ],
+              responses: { "200": { description: "Workspace entries" } }
+            }
+          },
+          "/api/packages/{id}/workspace/file": {
+            get: {
+              summary: "Read or download workspace file",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "query", schema: { type: "string" } },
+                { name: "path", in: "query", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "File content" }, "400": { description: "Invalid path" } }
+            }
+          }
+        }
+      },
+      interface: `public interface RequestLogStore {
+  void record(RequestLogEntry entry);
+  List<RequestLogEntry> list(String packageId, RequestLogFilter filter);
+  Optional<RequestLogEntry> find(String packageId, String requestId);
+}
+
+public interface WorkspaceManager {
+  Path root(String packageId, String version);
+  Path resolve(String packageId, String version, String relativePath);
+  List<WorkspaceEntry> list(String packageId, String version, String relativePath);
+}`
+    },
+    {
+      id: "platform-admin-api",
+      name: "Admin API",
+      location: "platform-api/src/main/java/com/example/platform/api/",
+      responsibility: "REST controllers and auto-configuration for package management, logs, and workspace endpoints.",
+      contracts: ["PackageAdminController", "RequestLogController", "WorkspaceController"],
+      useCases: ["UC-1", "UC-2", "UC-6", "UC-16", "UC-17", "UC-18", "UC-19"],
+      requirements: [
+        "Expose REST endpoints under /api/packages for list, detail, ZIP submission, versions, load, unload, switch, and inactive version delete.",
+        "Expose log and workspace endpoints under /api/packages/{id}/logs and /api/packages/{id}/workspace.",
+        "Return structured error bodies and appropriate 400/404/409/413 statuses.",
+        "Register via Spring Boot auto-configuration alongside the platform web controller.",
+        "Keep request/response JSON aligned with contract models."
+      ],
+      draftUi: {
+        title: "API endpoint reference",
+        description: "Endpoint overview shown beside the admin UI for quick verification.",
+        html: `<div class="draft-mock">
+          <div class="mock-window">
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0 small">
+                <thead><tr><th>Method</th><th>Path</th><th>Purpose</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="badge text-bg-primary">GET</span></td><td><code>/api/packages</code></td><td>List packages</td></tr>
+                  <tr><td><span class="badge text-bg-success">POST</span></td><td><code>/api/packages</code></td><td>Submit ZIP package</td></tr>
+                  <tr><td><span class="badge text-bg-warning">POST</span></td><td><code>/api/packages/{id}/switch</code></td><td>Switch active version</td></tr>
+                  <tr><td><span class="badge text-bg-primary">GET</span></td><td><code>/api/packages/{id}/logs</code></td><td>List request logs</td></tr>
+                  <tr><td><span class="badge text-bg-primary">GET</span></td><td><code>/api/packages/{id}/workspace</code></td><td>Browse workspace</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Package Admin API", version: "0.1.0", description: "Package management, backend request logs, and workspace inspection." },
+        paths: {
+          "/api/packages": {
+            get: {
+              summary: "List packages",
+              responses: { "200": { description: "Packages with active version and stored versions", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/PackageSummary" } } } } } }
+            },
+            post: {
+              summary: "Submit a package ZIP",
+              requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", format: "binary" } } } } } },
+              responses: { "201": { description: "Stored version", content: { "application/json": { schema: { $ref: "#/components/schemas/PackageVersion" } } } }, "400": { description: "Invalid archive or manifest" }, "409": { description: "Version exists" } }
+            }
+          },
+          "/api/packages/{id}": {
+            get: {
+              summary: "Get package detail",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { "200": { description: "Package detail", content: { "application/json": { schema: { $ref: "#/components/schemas/PackageDetail" } } } }, "404": { description: "Not found" } }
+            }
+          },
+          "/api/packages/{id}/versions": {
+            get: {
+              summary: "List stored versions",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { "200": { description: "Versions", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/PackageVersion" } } } } } }
+            }
+          },
+          "/api/packages/{id}/versions/{version}/load": {
+            post: {
+              summary: "Load a version",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "Loaded version" }, "404": { description: "Not found" } }
+            }
+          },
+          "/api/packages/{id}/unload": {
+            post: {
+              summary: "Unload active version",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { "204": { description: "Unloaded" } }
+            }
+          },
+          "/api/packages/{id}/switch": {
+            post: {
+              summary: "Switch active version",
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["version"], properties: { version: { type: "string" } } } } } },
+              responses: { "200": { description: "Active version switched" }, "409": { description: "Switch failed" } }
+            }
+          },
+          "/api/packages/{id}/versions/{version}": {
+            delete: {
+              summary: "Delete inactive version",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "204": { description: "Deleted" }, "409": { description: "Version active" } }
+            }
+          },
+          "/api/packages/{id}/logs": {
+            get: {
+              summary: "List backend request logs",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "query", schema: { type: "string" } },
+                { name: "status", in: "query", schema: { type: "integer" } },
+                { name: "page", in: "query", schema: { type: "integer", default: 0 } },
+                { name: "size", in: "query", schema: { type: "integer", default: 20 } }
+              ],
+              responses: { "200": { description: "Request logs" } }
+            }
+          },
+          "/api/packages/{id}/logs/{requestId}": {
+            get: {
+              summary: "Get request log detail",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "requestId", in: "path", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "Request log detail" }, "404": { description: "Not found" } }
+            }
+          },
+          "/api/packages/{id}/workspace": {
+            get: {
+              summary: "List workspace files",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "query", schema: { type: "string" } },
+                { name: "path", in: "query", schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "Workspace entries" } }
+            }
+          },
+          "/api/packages/{id}/workspace/file": {
+            get: {
+              summary: "Read workspace file",
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                { name: "version", in: "query", schema: { type: "string" } },
+                { name: "path", in: "query", required: true, schema: { type: "string" } }
+              ],
+              responses: { "200": { description: "File content" }, "400": { description: "Invalid path" } }
+            }
+          }
+        },
+        components: {
+          schemas: {
+            PackageSummary: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                name: { type: "string" },
+                type: { type: "string", enum: ["static", "groovy"] },
+                activeVersion: { type: "string", nullable: true },
+                versions: { type: "integer" }
+              }
+            },
+            PackageVersion: {
+              type: "object",
+              properties: { id: { type: "string" }, version: { type: "string" }, type: { type: "string" }, state: { type: "string" }, active: { type: "boolean" } }
+            },
+            PackageDetail: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                name: { type: "string" },
+                activeVersion: { type: "string", nullable: true },
+                versions: { type: "array", items: { $ref: "#/components/schemas/PackageVersion" } },
+                hostUrl: { type: "string" }
+              }
+            }
+          }
+        }
+      },
+      interface: `@RestController
+@RequestMapping("/api/packages")
+public class PackageAdminController implements PackageAdminApi {
+  @GetMapping
+  public List<PackageSummary> listPackages();
+  @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public ResponseEntity<PackageVersion> submitPackage(@RequestParam MultipartFile file);
+  @PostMapping("/{id}/versions/{version}/load")
+  public PackageVersion loadVersion(@PathVariable String id, @PathVariable String version);
+  @PostMapping("/{id}/unload")
+  public ResponseEntity<Void> unload(@PathVariable String id);
+  @PostMapping("/{id}/switch")
+  public PackageVersion switchVersion(@PathVariable String id, @RequestBody SwitchRequest request);
+}`
+    },
+    {
+      id: "platform-admin-ui",
+      name: "Admin UI",
+      location: "platform-web/frontend/src/",
+      responsibility: "React UI for package list, ZIP submission, lifecycle/version switch, request logs, and workspace browsing.",
+      contracts: ["PackagesPage", "PackageDetailView", "RequestLogsView", "WorkspaceView"],
+      useCases: ["UC-21", "UC-22", "UC-23"],
+      requirements: [
+        "Display packages with ID, name, type, active version, stored versions, load state, and host URL.",
+        "Provide ZIP upload form with validation and submission feedback.",
+        "Provide package detail with Load, Unload, and Switch version actions and clear disabled/error states.",
+        "Show backend package request logs with filtering, pagination, and detail drawer with log lines.",
+        "Show workspace file tree/list and preview/download workspace files."
+      ],
+      draftUi: {
+        title: "Package platform admin UI",
+        description: "Main admin screen with package list, lifecycle controls, and backend observability tabs.",
+        html: `<div class="draft-mock">
+          <div class="mock-window">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <div class="fw-semibold">Packages</div>
+                <div class="small text-secondary">Manage hosted static and Groovy packages</div>
+              </div>
+              <button class="btn btn-sm btn-primary" type="button">Upload ZIP</button>
+            </div>
+            <div class="row g-2 mb-3 small">
+              <div class="col-md-4">
+                <div class="border rounded p-2">
+                  <div class="d-flex justify-content-between"><span class="fw-semibold">hello-app</span><span class="badge text-bg-success">LOADED</span></div>
+                  <div class="text-secondary">static · v1.2.0</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="border rounded p-2">
+                  <div class="d-flex justify-content-between"><span class="fw-semibold">hello-groovy</span><span class="badge text-bg-success">LOADED</span></div>
+                  <div class="text-secondary">groovy · v2.0.0</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="border rounded p-2">
+                  <div class="d-flex justify-content-between"><span class="fw-semibold">old-site</span><span class="badge text-bg-light border">UNLOADED</span></div>
+                  <div class="text-secondary">static · v1.0.0</div>
+                </div>
+              </div>
+            </div>
+            <ul class="nav nav-tabs nav-sm mb-2">
+              <li class="nav-item"><span class="nav-link active py-1">Versions</span></li>
+              <li class="nav-item"><span class="nav-link py-1">Logs</span></li>
+              <li class="nav-item"><span class="nav-link py-1">Workspace</span></li>
+            </ul>
+            <div class="small text-secondary">Select a package to manage versions and inspect backend requests.</div>
+          </div>
+        </div>`
+      },
+      apiDef: {
+        openapi: "3.0.3",
+        info: { title: "Admin UI", version: "0.1.0", description: "Frontend module. It does not expose an HTTP API; it consumes the Package Admin API under /api/packages/**." },
+        paths: {}
+      },
+      interface: `export interface PackageAdminClient {
+  listPackages(): Promise<PackageSummary[]>;
+  getPackage(id: string): Promise<PackageDetail>;
+  submitPackage(file: File): Promise<PackageVersion>;
+  loadVersion(id: string, version: string): Promise<PackageVersion>;
+  unloadPackage(id: string): Promise<void>;
+  switchVersion(id: string, version: string): Promise<PackageVersion>;
+  listLogs(id: string, query: LogQuery): Promise<RequestLogPage>;
+  getLog(id: string, requestId: string): Promise<RequestLogEntry>;
+  listWorkspace(id: string, version: string, path: string): Promise<WorkspaceEntry[]>;
+  readWorkspaceFile(id: string, version: string, path: string): Promise<Blob>;
+}`
+    }
+  ],
+  contractUseCases: [
+    { contract: "PackageAdminApi", useCases: ["UC-1 List packages/versions", "UC-2 Submit ZIP package", "UC-3 Load package", "UC-4 Unload package", "UC-5 Switch active version", "UC-6 Inspect package metadata"] },
+    { contract: "PackageProvider", useCases: ["UC-7 Store validated package", "UC-8 List stored versions", "UC-9 Read package files", "UC-10 Resolve workspace root", "UC-11 Remove stored version"] },
+    { contract: "PackageHostApi", useCases: ["UC-12 Serve static package", "UC-13 Execute Groovy package", "UC-14 Route active vs pinned version", "UC-15 Handle missing/unloaded package"] },
+    { contract: "ObservabilityApi", useCases: ["UC-16 List request logs", "UC-17 View request detail/log lines", "UC-18 Browse workspace files", "UC-19 Preview workspace file", "UC-20 Read/write workspace from Groovy request"] },
+    { contract: "Admin UI", useCases: ["UC-21 Submit package from UI", "UC-22 Load/unload/switch from UI", "UC-23 Inspect logs and workspace from UI"] }
+  ],
+  phases: [
+    { phase: 0, name: "Plan approval", scope: "Freeze plan, contracts, manifest schema, URL pattern." },
+    { phase: 1, name: "Provider and registry", scope: "Contracts/models, folder provider, ZIP validation, lifecycle registry." },
+    { phase: 2, name: "Static host and admin API", scope: "Static hosting, /p route resolution, package management API." },
+    { phase: 3, name: "Groovy runtime and observability", scope: "Groovy execution, request logs, workspace APIs." },
+    { phase: 4, name: "Admin UI", scope: "React package management, upload, logs, and workspace views." },
+    { phase: 5, name: "Hardening", scope: "Limits, retention, concurrency, error handling, docs." }
+  ]
+};
