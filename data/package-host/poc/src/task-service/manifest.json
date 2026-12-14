@@ -1,0 +1,7 @@
+{
+  "id": "task-service",
+  "name": "Task Service POC",
+  "version": "1.0.0",
+  "type": "groovy",
+  "entry": "main.groovy"
+}

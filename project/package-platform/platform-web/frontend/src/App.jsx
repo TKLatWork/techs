@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 const API = "/api/packages";
+const DEFAULT_STATIC = "<!doctype html>\n<html>\n  <body>\n    <h1>Hello package</h1>\n  </body>\n</html>";
+const DEFAULT_GROOVY = "import org.slf4j.Logger\n\nMap handle(Map request, File workspace, Logger log) {\n  return [\n    status: 200,\n    headers: [\"Content-Type\": \"application/json\"],\n    body: [ok: true]\n  ]\n}\n";
 
 async function apiRequest(url, options = {}) {
   const response = await fetch(url, options);
@@ -22,11 +24,29 @@ async function apiRequest(url, options = {}) {
 
 function App() {
   const [packages, setPackages] = useState([]);
+  const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("versions");
+  const [entry, setEntry] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState({
+    id: "",
+    name: "",
+    version: "1.0.0",
+    type: "static",
+    content: DEFAULT_STATIC
+  });
+  const [restMethod, setRestMethod] = useState("GET");
+  const [restPath, setRestPath] = useState("/");
+  const [restQuery, setRestQuery] = useState("");
+  const [restHeaders, setRestHeaders] = useState("");
+  const [restBody, setRestBody] = useState("");
+  const [restResponse, setRestResponse] = useState(null);
+  const [restError, setRestError] = useState("");
   const [logs, setLogs] = useState([]);
   const [logDetail, setLogDetail] = useState(null);
   const [workspaceEntries, setWorkspaceEntries] = useState([]);
@@ -67,11 +87,20 @@ function App() {
   async function selectPackage(id) {
     setSelectedId(id);
     setTab("versions");
+    setNotice("");
+    setEntry(null);
     setLogs([]);
     setLogDetail(null);
     setWorkspaceEntries([]);
     setWorkspacePreview(null);
     setError("");
+    setRestMethod("GET");
+    setRestPath("/");
+    setRestQuery("");
+    setRestHeaders("");
+    setRestBody("");
+    setRestResponse(null);
+    setRestError("");
     await loadDetail(id);
   }
 
@@ -102,10 +131,141 @@ function App() {
     if (!selectedId) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await action();
       await loadDetail(selectedId);
       await loadPackages();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openCreateEditor() {
+    setCreating(true);
+    setDraft({
+      id: "",
+      name: "",
+      version: "1.0.0",
+      type: "static",
+      content: DEFAULT_STATIC
+    });
+    setError("");
+    setNotice("");
+  }
+
+  function updateDraft(field, value) {
+    setDraft((previous) => ({ ...previous, [field]: value }));
+  }
+
+  function changeDraftType(type) {
+    setDraft((previous) => {
+      const isDefault = !previous.content
+        || previous.content === DEFAULT_STATIC
+        || previous.content === DEFAULT_GROOVY;
+      return {
+        ...previous,
+        type,
+        content: isDefault ? (type === "groovy" ? DEFAULT_GROOVY : DEFAULT_STATIC) : previous.content
+      };
+    });
+  }
+
+  async function createFromEditor(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`${API}/from-editor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft)
+      });
+      setCreating(false);
+      await loadPackages();
+      setSelectedId(draft.id);
+      setTab("versions");
+      setEntry(null);
+      setLogs([]);
+      setLogDetail(null);
+      setWorkspaceEntries([]);
+      setWorkspacePreview(null);
+      try {
+        const data = await apiRequest(`${API}/${encodeURIComponent(draft.id)}`);
+        setDetail(data);
+      } catch {
+        setDetail(null);
+      }
+      setNotice("Created");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteVersion(version) {
+    if (!selectedId) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(
+        `${API}/${encodeURIComponent(selectedId)}/versions/${encodeURIComponent(version)}`,
+        { method: "DELETE" }
+      );
+      setNotice("Deleted");
+      await loadPackages();
+      try {
+        const data = await apiRequest(`${API}/${encodeURIComponent(selectedId)}`);
+        setDetail(data);
+      } catch {
+        setDetail(null);
+        setSelectedId(null);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openEntry() {
+    if (!detail) return;
+    const version = selectedVersion(detail);
+    if (!version) return;
+    setEntry(null);
+    setError("");
+    try {
+      const data = await apiRequest(
+        `${API}/${encodeURIComponent(detail.id)}/versions/${encodeURIComponent(version)}/entry`
+      );
+      setEntry(data);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function saveEntry() {
+    if (!detail || !entry) return;
+    const version = selectedVersion(detail);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await apiRequest(
+        `${API}/${encodeURIComponent(detail.id)}/versions/${encodeURIComponent(version)}/entry`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: entry.content })
+        }
+      );
+      setEntry(updated);
+      setNotice("Saved");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -164,9 +324,93 @@ function App() {
       } else if (nextTab === "workspace") {
         setWorkspacePreview(null);
         setWorkspaceEntries(await workspaceTree(detail.id, version));
+      } else if (nextTab === "source") {
+        await openEntry();
       }
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  function parseParams(text) {
+    const params = new URLSearchParams();
+    String(text || "")
+      .split(/[\n&]/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .forEach((item) => {
+        const index = item.indexOf("=");
+        if (index > 0) {
+          params.append(item.slice(0, index).trim(), item.slice(index + 1).trim());
+        }
+      });
+    return params;
+  }
+
+  function parseHeaders(text) {
+    const headers = {};
+    String(text || "")
+      .split(/\r?\n/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .forEach((line) => {
+        const index = line.indexOf(":");
+        if (index > 0) {
+          headers[line.slice(0, index).trim()] = line.slice(index + 1).trim();
+        }
+      });
+    return headers;
+  }
+
+  async function sendRest() {
+    if (!detail) return;
+    const base = `/p/${encodeURIComponent(detail.id)}`;
+    const path = restPath.trim()
+      ? (restPath.trim().startsWith("/") ? restPath.trim() : "/" + restPath.trim())
+      : "/";
+    const query = parseParams(restQuery).toString();
+    const url = base + path + (query ? "?" + query : "");
+    const headers = parseHeaders(restHeaders);
+    let body;
+    if (restMethod !== "GET" && restMethod !== "HEAD" && restBody.trim()) {
+      body = restBody;
+      if (!Object.keys(headers).some((key) => key.toLowerCase() === "content-type")) {
+        headers["Content-Type"] = "application/json";
+      }
+    }
+    setBusy(true);
+    setRestError("");
+    try {
+      const started = performance.now();
+      const response = await fetch(url, { method: restMethod, headers, body });
+      const durationMs = Math.round(performance.now() - started);
+      const text = await response.text();
+      let display = text;
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("json") || /^\s*[\[{]/.test(text)) {
+        try {
+          display = JSON.stringify(JSON.parse(text), null, 2);
+        } catch {
+          display = text;
+        }
+      }
+      const responseHeaders = [];
+      response.headers.forEach((value, key) => responseHeaders.push(`${key}: ${value}`));
+      setRestResponse({
+        method: restMethod,
+        path,
+        url,
+        status: response.status,
+        statusText: response.statusText,
+        durationMs,
+        headers: responseHeaders,
+        body: display
+      });
+    } catch (err) {
+      setRestResponse(null);
+      setRestError(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -194,6 +438,18 @@ function App() {
     }
   }
 
+  const packageType = detail && detail.versions && detail.versions.length
+    ? String(detail.versions[0].type || "").toLowerCase()
+    : "";
+  const isStaticPackage = packageType === "static";
+  const isGroovyPackage = packageType === "groovy";
+
+  const filteredPackages = packages.filter((pkg) => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return true;
+    return `${pkg.id} ${pkg.name || ""}`.toLowerCase().includes(needle);
+  });
+
   return (
     <main className="app">
       <header className="app-header">
@@ -201,6 +457,9 @@ function App() {
           <h1>Packages</h1>
           <p>Host static and Groovy packages, manage versions, inspect logs and workspaces.</p>
         </div>
+        <button type="button" className="primary" onClick={openCreateEditor}>
+          New package
+        </button>
       </header>
 
       <section className="upload-panel">
@@ -215,16 +474,89 @@ function App() {
           <button type="submit" disabled={busy}>Upload</button>
         </form>
         {error ? <p className="error" role="alert">{error}</p> : null}
+        {notice ? <p className="notice" role="status">{notice}</p> : null}
       </section>
+
+      {creating ? (
+        <section className="create-panel">
+          <div className="create-header">
+            <h2>New package</h2>
+            <button type="button" onClick={() => setCreating(false)}>Cancel</button>
+          </div>
+          <form className="create-form" onSubmit={createFromEditor}>
+            <div className="create-grid">
+              <div className="field">
+                <label htmlFor="new-package-id">Package ID</label>
+                <input
+                  id="new-package-id"
+                  value={draft.id}
+                  onChange={(event) => updateDraft("id", event.target.value)}
+                  placeholder="hello-app"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="new-package-name">Package name</label>
+                <input
+                  id="new-package-name"
+                  value={draft.name}
+                  onChange={(event) => updateDraft("name", event.target.value)}
+                  placeholder="Hello App"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="new-package-version">Version</label>
+                <input
+                  id="new-package-version"
+                  value={draft.version}
+                  onChange={(event) => updateDraft("version", event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="new-package-type">Type</label>
+                <select
+                  id="new-package-type"
+                  value={draft.type}
+                  onChange={(event) => changeDraftType(event.target.value)}
+                >
+                  <option value="static">static</option>
+                  <option value="groovy">groovy</option>
+                </select>
+              </div>
+            </div>
+            <label htmlFor="new-package-source">New package source</label>
+            <textarea
+              id="new-package-source"
+              className="source-editor"
+              rows={12}
+              spellCheck={false}
+              value={draft.content}
+              onChange={(event) => updateDraft("content", event.target.value)}
+            />
+            <div className="create-actions">
+              <button type="submit" className="primary" disabled={busy}>Create package</button>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
       <section className="workspace-layout">
         <aside className="package-list">
           <h2>Package library</h2>
-          {packages.length === 0 ? (
-            <p className="muted">No packages yet.</p>
+          <div className="search-field">
+            <label htmlFor="package-search">Search packages</label>
+            <input
+              id="package-search"
+              type="search"
+              value={query}
+              placeholder="Search packages..."
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          {filteredPackages.length === 0 ? (
+            <p className="muted">{packages.length === 0 ? "No packages yet." : "No matching packages."}</p>
           ) : (
             <ul>
-              {packages.map((pkg) => (
+              {filteredPackages.map((pkg) => (
                 <li key={pkg.id}>
                   <button
                     type="button"
@@ -244,7 +576,11 @@ function App() {
 
         <section className="package-detail">
           {!detail ? (
-            <p className="muted">Select a package to manage versions and inspect requests.</p>
+            <p className="muted">
+              {packages.length === 0
+                ? "No packages yet. Use New package to create one from the editor."
+                : "Select a package to manage versions and inspect requests."}
+            </p>
           ) : (
             <>
               <div className="detail-header">
@@ -256,9 +592,25 @@ function App() {
                       : "not loaded"}
                   </p>
                 </div>
-                <button type="button" className="danger" disabled={busy} onClick={unloadPackage}>
-                  Unload
-                </button>
+                <div className="detail-actions">
+                  {isStaticPackage ? (
+                    detail.activeVersion ? (
+                      <a
+                        className="action-link"
+                        href={detail.hostUrl || `/p/${encodeURIComponent(detail.id)}/`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open package
+                      </a>
+                    ) : (
+                      <button type="button" disabled>Open package</button>
+                    )
+                  ) : null}
+                  <button type="button" className="danger" disabled={busy} onClick={unloadPackage}>
+                    Unload
+                  </button>
+                </div>
               </div>
 
               <div className="tabs" role="tablist">
@@ -271,6 +623,26 @@ function App() {
                 >
                   Versions
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "source"}
+                  className={tab === "source" ? "active" : ""}
+                  onClick={() => openTab("source")}
+                >
+                  Source
+                </button>
+                {isGroovyPackage ? (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "rest"}
+                    className={tab === "rest" ? "active" : ""}
+                    onClick={() => openTab("rest")}
+                  >
+                    REST Requestor
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   role="tab"
@@ -308,19 +680,29 @@ function App() {
                         <tr key={version.version}>
                           <td>{version.version}</td>
                           <td>{version.state}</td>
-                          <td>
+                          <td className="row-actions">
                             {isActive ? (
                               <span className="badge active">Active</span>
                             ) : (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => (hasActive
-                                  ? switchVersion(version.version)
-                                  : loadVersion(version.version))}
-                              >
-                                {hasActive ? "Switch" : "Load"}
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => (hasActive
+                                    ? switchVersion(version.version)
+                                    : loadVersion(version.version))}
+                                >
+                                  {hasActive ? "Switch" : "Load"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="danger"
+                                  disabled={busy}
+                                  onClick={() => deleteVersion(version.version)}
+                                >
+                                  Delete
+                                </button>
+                              </>
                             )}
                           </td>
                         </tr>
@@ -328,6 +710,122 @@ function App() {
                     })}
                   </tbody>
                 </table>
+              ) : null}
+
+              {tab === "source" ? (
+                <div className="editor-panel">
+                  {!entry ? (
+                    <p className="muted">Loading source...</p>
+                  ) : (
+                    <>
+                      <div className="editor-toolbar">
+                        <div className="editor-path">
+                          {entry.path} · {detail.id}@{entry.version}
+                        </div>
+                        <div className="row-actions">
+                          <button type="button" disabled={busy} onClick={openEntry}>Reload</button>
+                          <button type="button" disabled={busy} onClick={saveEntry}>Save / Submit</button>
+                        </div>
+                      </div>
+                      <label htmlFor="entry-editor">Source editor</label>
+                      <textarea
+                        id="entry-editor"
+                        className="source-editor"
+                        rows={16}
+                        spellCheck={false}
+                        value={entry.content}
+                        onChange={(event) => setEntry({ ...entry, content: event.target.value })}
+                      />
+                    </>
+                  )}
+                </div>
+              ) : null}
+
+              {tab === "rest" && isGroovyPackage ? (
+                <div className="rest-panel">
+                  <div className="rest-grid">
+                    <div className="field">
+                      <label htmlFor="rest-method">Method</label>
+                      <select
+                        id="rest-method"
+                        value={restMethod}
+                        onChange={(event) => setRestMethod(event.target.value)}
+                      >
+                        {["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].map((method) => (
+                          <option key={method} value={method}>{method}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="rest-path">Path</label>
+                      <input
+                        id="rest-path"
+                        value={restPath}
+                        placeholder="/"
+                        onChange={(event) => setRestPath(event.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="rest-query">Query params</label>
+                      <input
+                        id="rest-query"
+                        value={restQuery}
+                        placeholder="a=1&b=2"
+                        onChange={(event) => setRestQuery(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="rest-headers">Request headers</label>
+                    <textarea
+                      id="rest-headers"
+                      className="rest-headers"
+                      rows={2}
+                      spellCheck={false}
+                      value={restHeaders}
+                      placeholder="Content-Type: application/json"
+                      onChange={(event) => setRestHeaders(event.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="rest-body">Request body</label>
+                    <textarea
+                      id="rest-body"
+                      className="source-editor rest-body"
+                      rows={5}
+                      spellCheck={false}
+                      value={restBody}
+                      placeholder='{"name":"dummy-task"}'
+                      onChange={(event) => setRestBody(event.target.value)}
+                    />
+                  </div>
+                  <div className="create-actions">
+                    <button type="button" className="primary" disabled={busy} onClick={sendRest}>
+                      Send
+                    </button>
+                  </div>
+                  {restError ? <p className="error" role="alert">{restError}</p> : null}
+                  {restResponse ? (
+                    <section className="response-panel" aria-label="Response">
+                      <div className="response-summary">
+                        <strong>{restResponse.method} {restResponse.path}</strong>
+                        <span className={restResponse.status >= 400 ? "badge error" : "badge ok"}>
+                          {restResponse.status} {restResponse.statusText}
+                        </span>
+                        <span className="muted">{restResponse.durationMs} ms</span>
+                      </div>
+                      <div className="mono">{restResponse.url}</div>
+                      <div className="response-label">Response headers</div>
+                      <output aria-label="Response headers" className="response-block">
+                        {restResponse.headers.join("\n")}
+                      </output>
+                      <div className="response-label">Response body</div>
+                      <output aria-label="Response body" className="response-block">
+                        {restResponse.body}
+                      </output>
+                    </section>
+                  ) : null}
+                </div>
               ) : null}
 
               {tab === "logs" ? (

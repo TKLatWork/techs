@@ -4,3 +4,9 @@ server:
 spring:
   application:
     name: core-app
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+          must-revalidate: true

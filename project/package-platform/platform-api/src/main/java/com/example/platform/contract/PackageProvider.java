@@ -2,11 +2,13 @@
  * Contract: Package Contracts
  * File: PackageProvider
  * Spec: doc/spec-changes/package-host/assets/modules-data.js#package-contracts
- * Version: 0.1.0
+ * Version: 0.2.0
  * Change requires user approval.
  */
 package com.example.platform.contract;
 
+import com.example.platform.contract.model.EntryFile;
+import com.example.platform.contract.model.NewPackageRequest;
 import com.example.platform.contract.model.PackageArchive;
 import com.example.platform.contract.model.PackageFile;
 import com.example.platform.contract.model.PackageVersion;
@@ -28,6 +30,12 @@ public interface PackageProvider {
 
   Optional<PackageFile> readFile(String packageId, String version, String relativePath)
       throws IOException;
+
+  EntryFile readEntry(String packageId, String version) throws IOException;
+
+  EntryFile updateEntry(String packageId, String version, String content) throws IOException;
+
+  PackageVersion createFromEditor(NewPackageRequest request) throws IOException;
 
   Path workspaceRoot(String packageId, String version);
 

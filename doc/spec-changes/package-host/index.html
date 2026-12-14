@@ -41,10 +41,10 @@
 
           <h2>Meta</h2>
           <ul>
-            <li>Version: 0.4.0</li>
+            <li>Version: 0.9.0</li>
             <li>ShortName: Doc-PkgHost</li>
             <li>Change must have user approval: True</li>
-            <li>Status: Contracts frozen (v0.1.0); implementation and tests complete</li>
+            <li>Status: v0.7 package detail Open action and REST Requestor implemented; tests passing</li>
           </ul>
 
           <h2>Terminology</h2>
@@ -61,6 +61,8 @@
               <tr><td>Host</td><td>Runtime serving a package at its URL: static files or Groovy execution.</td></tr>
               <tr><td>Workspace</td><td>Persistent directory per package/version for backend package data.</td></tr>
               <tr><td>Request log</td><td>Per-request record for backend packages: route, status, timing, errors, log lines.</td></tr>
+              <tr><td>Entry file</td><td>The manifest <code>entry</code> file directly editable from the UI: <code>index.html</code> for static packages or <code>main.groovy</code> for Groovy packages.</td></tr>
+              <tr><td>REST Requestor</td><td>Package-detail panel for Groovy backend packages that sends an arbitrary HTTP method/path/headers/body to the hosted package URL and displays the response.</td></tr>
             </tbody>
           </table>
 
@@ -74,6 +76,11 @@
             <li>Package storage is behind a provider port; the first provider is folder-based.</li>
             <li>Every backend package request records a request log and has an isolated workspace directory.</li>
             <li>Package host runtime data must use the repository <code>data/</code> folder with a dedicated subfolder <code>data/package-host/</code>.</li>
+            <li>The Package UI manages existing packages: search/query, view, load, unload, switch, and delete inactive versions/packages.</li>
+            <li>The Package UI edits a version's manifest entry file (<code>index.html</code> or <code>main.groovy</code>) in place and saves/submits it through the admin API; manifest and version identity remain unchanged, and Groovy script caches invalidate after a successful save.</li>
+            <li>The Package UI can create a brand-new static or Groovy package directly from the editor when no packages exist (or via the New package action), using <code>POST /api/packages/from-editor</code>.</li>
+            <li>Package detail provides an <strong>Open package</strong> button for static/web packages that opens the active host URL (<code>/p/{packageId}/</code>) in a new browser tab.</li>
+            <li>Package detail provides a <strong>REST Requestor</strong> for Groovy/backend packages to send HTTP requests to the hosted package URL and inspect status, headers, duration, and body; responses also appear in the existing request logs.</li>
             <li>Implementation is deferred; this change only defines the plan and module contracts.</li>
           </ul>
 
@@ -84,7 +91,7 @@
             <tbody>
               <tr><th>Change</th><td>package-host</td></tr>
               <tr><th>Target module</th><td><code>project/package-platform</code></td></tr>
-              <tr><th>Status</th><td>Implemented / tests passing</td></tr>
+              <tr><th>Status</th><td>v0.5 implemented / tests passing</td></tr>
               <tr><th>Goal</th><td>Host uploaded static or Groovy packages under URL patterns, manage versions and lifecycle through an API and UI, and inspect backend request logs and workspace data.</td></tr>
             </tbody>
           </table>
@@ -98,6 +105,10 @@
                 <li>Load, unload, and switch active version.</li>
                 <li>Static hosting and Groovy backend execution under <code>/p</code>.</li>
                 <li>Backend request logs and workspace inspection.</li>
+                <li>Package management UI: search/query, view, load/unload/switch, delete inactive versions or unloaded packages.</li>
+                <li>Entry file editor for <code>index.html</code>/<code>main.groovy</code> with Save/Submit.</li>
+                <li>New package editor flow for creating a package directly from source when no packages exist.</li>
+                <li>Package detail actions: Open package for static packages; REST Requestor for Groovy packages.</li>
                 <li>Admin API and React UI.</li>
               </ul>
             </div>
@@ -160,8 +171,12 @@
             <li><strong>Lifecycle and host:</strong> submit/duplicate rejection, load/unload/switch with rollback, active vs pinned URLs, static file serving, Groovy GET/POST with query/headers/body, missing/unloaded package errors.</li>
             <li><strong>Observability:</strong> per-request log status/timing/log lines, filter/pagination, workspace list/read and path-traversal protection.</li>
             <li><strong>Admin API:</strong> multipart upload, JSON contract responses, status codes for invalid/unknown/conflicting requests.</li>
-            <li><strong>Admin UI:</strong> Playwright contract tests live in <code>platform-api</code> test sources and boot the real app with <code>@SpringBootTest(RANDOM_PORT)</code> using built <code>platform-web</code> assets at <code>/platform/</code> and a temp <code>package-host.data-dir</code>. Headless Chrome uses the repo's <code>chrome.bin</code> assumption pattern; tests seed static and Groovy package ZIPs through the Admin API, clean fixtures per test, and cover UC-21/22/23 with role-based locators: upload ZIP, load/unload/switch state, request log detail, and workspace file preview.</li>
+            <li><strong>Admin UI:</strong> Playwright contract tests live in <code>platform-api</code> test sources and boot the real app with <code>@SpringBootTest(RANDOM_PORT)</code> using built <code>platform-web</code> assets at <code>/platform/</code> and a temp <code>package-host.data-dir</code>. Headless Chrome uses the repo's <code>chrome.bin</code> assumption pattern; tests seed static and Groovy package ZIPs through the Admin API, clean fixtures per test, and cover UC-21 through UC-25 with role-based locators: upload ZIP, search/query, load/unload/switch state, delete, entry file edit/save, request log detail, and workspace file preview.</li>
+            <li><strong>Entry file editing:</strong> API tests cover reading and updating <code>index.html</code> and <code>main.groovy</code>, static host reflecting saved content, Groovy syntax rejection (400), cache invalidation after valid save, and path safety; Playwright tests cover loading the editor, Save/Submit, and refreshed host output.</li>
+            <li><strong>Create from editor:</strong> UC-26 API tests cover static/Groovy creation from source, duplicate conflict, Groovy syntax rejection, loading and hosting created content; Playwright tests cover opening New package, filling fields/source, creating when the list is empty, and verifying persisted content.</li>
+            <li><strong>Package detail actions:</strong> UC-27 Playwright tests cover Open package visible only for static packages and pointing to the active host URL; UC-28 Playwright/API tests cover REST Requestor method/path/headers/body send, response status/headers/body display, error states, and request-log recording.</li>
             <li>Run through the Maven reactor with <code>mvn test</code>; keep fixtures small, deterministic, and cleaned up per test.</li>
+            <li>UI contract tests capture screenshots at key steps; all contract test results and screenshots are written to an HTML report at <code>platform-api/target/test-report/index.html</code>.</li>
           </ul>
 
           <h3>Open decisions</h3>
@@ -169,6 +184,7 @@
             <li>Manifest filename: <code>manifest.json</code> (confirm if <code>package.json</code> preferred).</li>
             <li>Groovy request ABI will be finalized before runtime implementation.</li>
             <li>Admin API/UI assumes trusted/local operator access in first delivery.</li>
+            <li>Saving the entry file mutates the stored version's entry file in place; confirm whether <code>updatedAt</code>/audit metadata is required and whether active Groovy saves should validate-compile before accepting.</li>
           </ul>
 
         </div>
@@ -291,6 +307,68 @@
                 <li>Run full Maven reactor tests.</li>
               </ul>
             </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">8. Entry file API and runtime support</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Extend contracts with entry file model/API: <code>EntryFile</code>, read/update entry methods on <code>PackageAdminApi</code> and <code>PackageProvider</code>.</li>
+                <li>Add API endpoints: <code>GET/PUT /api/packages/{id}/versions/{version}/entry</code>; support package search query and inactive version/package delete.</li>
+                <li>Provider reads/writes the manifest entry file atomically; static host serves updated file immediately; Groovy save validates syntax and invalidates script cache.</li>
+                <li>Add API tests for read/save, syntax rejection, cache invalidation, search, delete, path safety.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">9. Package UI management and editor</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Package list: query/search filter, view detail, load/unload/switch, delete inactive versions and unloaded packages with confirmation/error states.</li>
+                <li>Add Editor tab: load <code>index.html</code> or <code>main.groovy</code> for selected version, edit content, Save/Submit via entry API, show save status and validation errors.</li>
+                <li>Rebuild <code>frontend/dist</code> and extend Playwright tests for UC-24/UC-25 with screenshots and report coverage.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">10. Create package from editor</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Add <code>NewPackageRequest</code> contract and <code>POST /api/packages/from-editor</code> creating static/Groovy packages from source through the normal archive/store path.</li>
+                <li>Add UI <code>New package</code> flow: ID, name, version, type, source editor, Create package; works with empty package list.</li>
+                <li>Add UC-26 API and Playwright tests with screenshots/report coverage.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">11. Open package action (web packages)</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Show <code>Open package</code> action in package detail for static packages; enabled when an active version exists, disabled with hint otherwise.</li>
+                <li>Open active host URL <code>/p/{packageId}/</code> in a new browser tab.</li>
+                <li>Playwright UC-27 test verifies visibility by type, href/target, disabled state when unloaded, and screenshot/report coverage.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">12. REST Requestor (backend packages)</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Show <code>REST Requestor</code> tab/panel in package detail for Groovy packages, using active version base URL <code>/p/{packageId}/</code>.</li>
+                <li>Controls: method selector (GET/POST/PUT/PATCH/DELETE/HEAD), path input, query params/headers key-value editor, JSON/text body editor, Send button.</li>
+                <li>Response panel: status, duration, response headers, formatted body, error display; requests hit the real host route so request logs capture them.</li>
+                <li>Playwright UC-28 tests cover GET/POST send, response display, error handling, and log visibility; screenshot/report coverage.</li>
+              </ul>
+            </section>
           </div>
         </div>
       </div>
@@ -304,4 +382,5 @@
 <script src="assets/modules-map.js"></script>
 </body>
 </html>
+
 

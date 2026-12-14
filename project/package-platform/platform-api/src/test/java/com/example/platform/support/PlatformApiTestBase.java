@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -26,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Shared E2E base for package-host API contract tests. */
 @ActiveProfiles("test")
+@ExtendWith(TestReportExtension.class)
 @SpringBootTest(
     classes = PlatformApiTestConfig.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -78,6 +80,14 @@ public abstract class PlatformApiTestBase {
         .contentType(ContentType.JSON)
         .body(body)
         .post(path);
+  }
+
+  protected Response putJson(String path, Object body) {
+    return given()
+        .port(port)
+        .contentType(ContentType.JSON)
+        .body(body)
+        .put(path);
   }
 
   protected Response delete(String path) {

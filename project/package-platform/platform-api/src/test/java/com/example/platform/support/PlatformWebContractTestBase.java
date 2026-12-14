@@ -22,6 +22,7 @@ public abstract class PlatformWebContractTestBase extends PlatformApiTestBase {
 
   protected BrowserContext context;
   protected Page page;
+  private String currentTestKey;
 
   @Value("${chrome.bin:}")
   private String chromeBin;
@@ -35,7 +36,8 @@ public abstract class PlatformWebContractTestBase extends PlatformApiTestBase {
   }
 
   @BeforeEach
-  void openPlatform() {
+  void openPlatform(org.junit.jupiter.api.TestInfo testInfo) {
+    currentTestKey = TestReportWriter.testKeyFromInfo(testInfo);
     launchBrowserIfNeeded();
     context = browser.newContext();
     page = context.newPage();
@@ -45,7 +47,17 @@ public abstract class PlatformWebContractTestBase extends PlatformApiTestBase {
 
   @AfterEach
   void closePage() {
-    if (context != null) context.close();
+    try {
+      if (page != null && !page.isClosed()) {
+        TestReportWriter.recordScreenshot(currentTestKey, page, "final");
+      }
+    } finally {
+      if (context != null) context.close();
+    }
+  }
+
+  protected void captureScreenshot(String label) {
+    TestReportWriter.recordScreenshot(currentTestKey, page, label);
   }
 
   protected String baseUrl() {

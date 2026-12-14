@@ -30,6 +30,10 @@ public class GroovyPackageRunner {
     this.objectMapper = objectMapper;
   }
 
+  public void invalidate(String packageId, String version) {
+    scriptClasses.remove(packageId + "@" + version);
+  }
+
   public HostResponse execute(
       String packageId,
       String version,

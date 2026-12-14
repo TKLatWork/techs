@@ -26,13 +26,13 @@ window.PACKAGE_HOST_MODULE_MAP = {
       group: "interface-group",
       color: "#2563eb",
       ref: "project/package-platform/platform-web/frontend/src",
-      description: "Lists packages, uploads ZIP packages, triggers load/unload/switch actions, and inspects backend request logs and workspace files.",
+      description: "Queries and manages existing packages, uploads ZIP packages, edits index.html/main.groovy entry files, triggers load/unload/switch/delete actions, and inspects backend request logs and workspace files.",
       meta: [
         { label: "Module", value: "platform-web" },
-        { label: "Tabs", value: "Packages, Detail, Logs, Workspace" }
+        { label: "Tabs", value: "Packages, Detail, Source, Logs, Workspace" }
       ],
       tabs: [
-        { id: "uc", label: "Use cases", items: ["UC-21 Submit package from UI", "UC-22 Load/unload/switch from UI", "UC-23 Inspect logs and workspace"] }
+        { id: "uc", label: "Use cases", items: ["UC-21 Submit package from UI", "UC-22 Load/unload/switch from UI", "UC-23 Inspect logs and workspace", "UC-24 Query, view, and delete existing packages from UI", "UC-25 Edit and save package entry file from UI", "UC-26 Create a new package from editor source", "UC-27 Open package for web packages", "UC-28 Send REST requests to backend packages"] }
       ]
     },
     {
@@ -42,7 +42,7 @@ window.PACKAGE_HOST_MODULE_MAP = {
       group: "interface-group",
       color: "#7c3aed",
       ref: "com.example.platform.api",
-      description: "REST controllers for package listing, ZIP submission, version lifecycle actions, request logs, and workspace browsing.",
+      description: "REST controllers for package search/query, ZIP submission, version lifecycle actions, entry file read/update, package/version deletion, request logs, and workspace browsing.",
       meta: [
         { label: "Base path", value: "/api/packages/**" },
         { label: "Controllers", value: "PackageAdminController, RequestLogController, WorkspaceController" }

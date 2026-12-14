@@ -1,26 +1,38 @@
 package com.example.platform.provider;
 
 import com.example.platform.contract.PackageProvider;
+import com.example.platform.contract.model.EntryFile;
+import com.example.platform.contract.model.NewPackageRequest;
 import com.example.platform.contract.model.PackageArchive;
 import com.example.platform.contract.model.PackageFile;
 import com.example.platform.contract.model.PackageManifest;
 import com.example.platform.contract.model.PackageState;
+import com.example.platform.contract.model.PackageType;
 import com.example.platform.contract.model.PackageVersion;
+import groovy.lang.GroovyClassLoader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
+import tools.jackson.databind.ObjectMapper;
 
 /** Folder-backed package provider storing immutable versions under the configured data dir. */
 public class FolderPackageProvider
@@ -29,11 +41,14 @@ public class FolderPackageProvider
   private final Path dataDir;
   private final Path packagesDir;
   private final PackageArchiveValidator validator;
+  private final ObjectMapper objectMapper;
 
-  public FolderPackageProvider(Path dataDir, PackageArchiveValidator validator) {
+  public FolderPackageProvider(
+      Path dataDir, PackageArchiveValidator validator, ObjectMapper objectMapper) {
     this.dataDir = dataDir;
     this.packagesDir = dataDir.resolve("packages");
     this.validator = validator;
+    this.objectMapper = objectMapper;
     try {
       Files.createDirectories(packagesDir);
     } catch (IOException exception) {
@@ -174,6 +189,109 @@ public class FolderPackageProvider
         content.relativize(target).toString().replace('\\', '/'),
         Files.isDirectory(target),
         Files.isDirectory(target) ? 0 : Files.size(target)));
+  }
+
+  @Override
+  public EntryFile readEntry(String packageId, String version) throws IOException {
+    PackageManifest manifest = manifest(packageId, version);
+    Path contentRoot = contentRoot(packageId, version);
+    Path target = contentRoot.resolve(manifest.entry()).normalize();
+    if (!target.startsWith(contentRoot) || !Files.isRegularFile(target)) {
+      throw new PackageNotFoundException("entry file not found: " + manifest.entry());
+    }
+    String content = Files.readString(target, StandardCharsets.UTF_8);
+    String updatedAt = Instant.ofEpochMilli(Files.getLastModifiedTime(target).toMillis()).toString();
+    return new EntryFile(
+        packageId, version, manifest.entry(), manifest.type(), content, updatedAt);
+  }
+
+  @Override
+  public EntryFile updateEntry(String packageId, String version, String content)
+      throws IOException {
+    if (content == null) {
+      throw new PackageValidationException("entry content is required");
+    }
+    PackageManifest manifest = manifest(packageId, version);
+    Path contentRoot = contentRoot(packageId, version);
+    Path target = contentRoot.resolve(manifest.entry()).normalize();
+    if (!target.startsWith(contentRoot)) {
+      throw new PackageValidationException("invalid entry path: " + manifest.entry());
+    }
+    if (manifest.type() == PackageType.GROOVY) {
+      validateGroovySyntax(content, manifest.entry());
+    }
+    if (target.getParent() != null) Files.createDirectories(target.getParent());
+    Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + UUID.randomUUID());
+    try {
+      Files.writeString(
+          temp,
+          content,
+          StandardCharsets.UTF_8,
+          StandardOpenOption.CREATE,
+          StandardOpenOption.TRUNCATE_EXISTING);
+      try {
+        Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      } catch (IOException atomicFailure) {
+        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } finally {
+      Files.deleteIfExists(temp);
+    }
+    return readEntry(packageId, version);
+  }
+
+  @Override
+  public PackageVersion createFromEditor(NewPackageRequest request) throws IOException {
+    if (request == null) throw new PackageValidationException("package request is required");
+    String id = request.id() == null ? "" : request.id().trim();
+    String version = request.version() == null ? "" : request.version().trim();
+    String typeValue = request.type() == null ? "" : request.type().trim();
+    String content = request.content();
+    if (id.isBlank() || version.isBlank() || typeValue.isBlank() || content == null) {
+      throw new PackageValidationException("id, version, type, and content are required");
+    }
+    PackageType type;
+    if ("static".equalsIgnoreCase(typeValue)) type = PackageType.STATIC;
+    else if ("groovy".equalsIgnoreCase(typeValue)) type = PackageType.GROOVY;
+    else throw new PackageValidationException("unsupported package type: " + typeValue);
+    String entry = type == PackageType.STATIC ? "index.html" : "main.groovy";
+    if (type == PackageType.GROOVY) validateGroovySyntax(content, entry);
+    String name = request.name() == null || request.name().isBlank() ? id : request.name().trim();
+
+    Map<String, Object> manifest = new LinkedHashMap<>();
+    manifest.put("id", id);
+    manifest.put("name", name);
+    manifest.put("version", version);
+    manifest.put("type", type == PackageType.STATIC ? "static" : "groovy");
+    manifest.put("entry", entry);
+    Map<String, byte[]> entries = new LinkedHashMap<>();
+    entries.put("manifest.json", objectMapper.writeValueAsBytes(manifest));
+    entries.put(entry, content.getBytes(StandardCharsets.UTF_8));
+    return store(new PackageArchive(id + "-" + version + ".zip", zipEntries(entries)));
+  }
+
+  private static byte[] zipEntries(Map<String, byte[]> entries) throws IOException {
+    ByteArrayOutputStream output = new ByteArrayOutputStream();
+    try (ZipOutputStream zip = new ZipOutputStream(output)) {
+      for (Map.Entry<String, byte[]> item : entries.entrySet()) {
+        zip.putNextEntry(new ZipEntry(item.getKey()));
+        zip.write(item.getValue());
+        zip.closeEntry();
+      }
+    }
+    return output.toByteArray();
+  }
+
+  private void validateGroovySyntax(String content, String fileName) {
+    try {
+      GroovyClassLoader loader = new GroovyClassLoader(getClass().getClassLoader());
+      loader.parseClass(content, fileName);
+    } catch (Throwable throwable) {
+      String message = throwable.getMessage() == null
+          ? throwable.getClass().getSimpleName()
+          : throwable.getMessage();
+      throw new PackageValidationException("invalid Groovy script: " + message, throwable);
+    }
   }
 
   @Override

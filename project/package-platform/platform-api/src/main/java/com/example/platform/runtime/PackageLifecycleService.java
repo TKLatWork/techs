@@ -29,11 +29,21 @@ public class PackageLifecycleService {
   }
 
   public List<PackageSummary> listPackages() throws IOException {
+    return listPackages(null);
+  }
+
+  public List<PackageSummary> listPackages(String query) throws IOException {
+    String needle = query == null ? "" : query.trim().toLowerCase();
     List<PackageSummary> result = new ArrayList<>();
     for (String packageId : catalog.packageIds()) {
       List<PackageVersion> versions = versions(packageId);
       if (versions.isEmpty()) continue;
       PackageManifest manifest = catalog.manifest(packageId, versions.get(0).version());
+      if (!needle.isEmpty()
+          && !packageId.toLowerCase().contains(needle)
+          && !manifest.name().toLowerCase().contains(needle)) {
+        continue;
+      }
       result.add(new PackageSummary(
           packageId,
           manifest.name(),
@@ -96,6 +106,18 @@ public class PackageLifecycleService {
     }
     if (!provider.remove(packageId, version)) {
       throw new PackageNotFoundException("package version not found: " + packageId + "@" + version);
+    }
+  }
+
+  public void deletePackage(String packageId) throws IOException {
+    if (catalog.packageIds().stream().noneMatch(packageId::equals)) {
+      throw new PackageNotFoundException("package not found: " + packageId);
+    }
+    if (registry.activeVersion(packageId) != null) {
+      throw new PackageConflictException("cannot delete active package: " + packageId);
+    }
+    for (PackageVersion version : provider.versions(packageId)) {
+      provider.remove(packageId, version.version());
     }
   }
 

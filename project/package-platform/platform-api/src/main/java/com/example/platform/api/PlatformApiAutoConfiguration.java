@@ -1,5 +1,6 @@
 package com.example.platform.api;
 
+import com.example.common.path.DataPaths;
 import com.example.platform.contract.PackageHostApi;
 import com.example.platform.contract.RequestLogApi;
 import com.example.platform.contract.WorkspaceApi;
@@ -11,7 +12,6 @@ import com.example.platform.runtime.FileRequestLogStore;
 import com.example.platform.runtime.PackageLifecycleService;
 import com.example.platform.runtime.PackageRegistry;
 import com.example.platform.runtime.WorkspaceService;
-import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -37,8 +37,10 @@ public class PlatformApiAutoConfiguration {
   @Bean
   public FolderPackageProvider packageProvider(
       @Value("${package-host.data-dir:data/package-host}") String directory,
-      PackageArchiveValidator validator) {
-    return new FolderPackageProvider(Path.of(directory), validator);
+      PackageArchiveValidator validator,
+      ObjectMapper objectMapper) {
+    return new FolderPackageProvider(
+        DataPaths.resolve(directory, "data/package-host"), validator, objectMapper);
   }
 
   @Bean
@@ -56,13 +58,14 @@ public class PlatformApiAutoConfiguration {
   public RequestLogApi requestLogApi(
       @Value("${package-host.data-dir:data/package-host}") String directory,
       ObjectMapper objectMapper) {
-    return new FileRequestLogStore(Path.of(directory), objectMapper);
+    return new FileRequestLogStore(
+        DataPaths.resolve(directory, "data/package-host"), objectMapper);
   }
 
   @Bean
   public WorkspaceApi workspaceApi(
       @Value("${package-host.data-dir:data/package-host}") String directory) {
-    return new WorkspaceService(Path.of(directory));
+    return new WorkspaceService(DataPaths.resolve(directory, "data/package-host"));
   }
 
   @Bean
