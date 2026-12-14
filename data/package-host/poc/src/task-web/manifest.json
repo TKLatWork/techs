@@ -1,7 +1,0 @@
-{
-  "id": "task-web",
-  "name": "Task Web POC",
-  "version": "1.0.0",
-  "type": "static",
-  "entry": "index.html"
-}

@@ -1,0 +1,4 @@
+# Ignore all runtime, workspace, and package-host data in this folder.
+# Keep only this ignore file tracked.
+*
+!.gitignore
