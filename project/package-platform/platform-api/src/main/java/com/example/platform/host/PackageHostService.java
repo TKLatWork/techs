@@ -9,10 +9,10 @@ import com.example.platform.contract.model.PackageType;
 import com.example.platform.contract.model.PackageVersion;
 import com.example.platform.contract.model.RequestContext;
 import com.example.platform.contract.model.RequestLogEntry;
-import com.example.platform.provider.FolderPackageProvider;
 import com.example.platform.provider.PackageConflictException;
 import com.example.platform.provider.PackageNotFoundException;
 import com.example.platform.provider.PackageValidationException;
+import com.example.platform.provider.ResourcePackageProvider;
 import com.example.platform.runtime.PackageLifecycleService;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,13 +28,13 @@ import java.util.UUID;
 /** Default package host resolving /p routes and serving static or Groovy packages. */
 public class PackageHostService implements PackageHostApi {
 
-  private final FolderPackageProvider provider;
+  private final ResourcePackageProvider provider;
   private final PackageLifecycleService lifecycle;
   private final GroovyPackageRunner groovyRunner;
   private final RequestLogApi requestLogs;
 
   public PackageHostService(
-      FolderPackageProvider provider,
+      ResourcePackageProvider provider,
       PackageLifecycleService lifecycle,
       GroovyPackageRunner groovyRunner,
       RequestLogApi requestLogs) {
@@ -77,7 +77,6 @@ public class PackageHostService implements PackageHostApi {
   private HostResponse serveStatic(String packageId, String version, String relativePath)
       throws IOException {
     PackageManifest manifest = provider.manifest(packageId, version);
-    Path contentRoot = provider.contentRoot(packageId, version);
     String cleaned = relativePath == null ? "/" : relativePath;
     while (cleaned.startsWith("/")) cleaned = cleaned.substring(1);
     for (String part : cleaned.split("/")) {
@@ -85,43 +84,36 @@ public class PackageHostService implements PackageHostApi {
         throw new PackageValidationException("invalid package path: " + relativePath);
       }
     }
-    Path target = cleaned.isEmpty()
-        ? contentRoot.resolve(manifest.entry())
-        : contentRoot.resolve(cleaned).normalize();
-    if (!target.startsWith(contentRoot)) {
-      throw new PackageValidationException("invalid package path: " + relativePath);
+    String targetPath = cleaned.isEmpty() ? manifest.entry() : cleaned;
+    byte[] bytes;
+    try {
+      bytes = provider.readContentFile(packageId, version, targetPath);
+    } catch (PackageNotFoundException missing) {
+      if (!targetPath.endsWith("/")) targetPath = targetPath + "/";
+      String fallback = (targetPath.equals("/") ? "" : targetPath) + manifest.entry();
+      bytes = provider.readContentFile(packageId, version, fallback);
     }
-    if (Files.isDirectory(target)) {
-      target = target.resolve(manifest.entry());
-    }
-    if (!Files.isRegularFile(target)) {
-      throw new PackageNotFoundException("package file not found: " + relativePath);
-    }
-    byte[] bytes = Files.readAllBytes(target);
-    String contentType = Files.probeContentType(target);
-    if (contentType == null) {
-      String name = target.getFileName().toString();
-      if (name.endsWith(".html")) contentType = "text/html; charset=UTF-8";
-      else if (name.endsWith(".css")) contentType = "text/css; charset=UTF-8";
-      else if (name.endsWith(".js")) contentType = "application/javascript; charset=UTF-8";
-      else if (name.endsWith(".json")) contentType = "application/json; charset=UTF-8";
-      else if (name.endsWith(".txt")) contentType = "text/plain; charset=UTF-8";
-      else contentType = "application/octet-stream";
-    }
+    String contentType = mimeForPath(targetPath);
     Map<String, List<String>> headers = new LinkedHashMap<>();
     headers.put("Content-Type", List.of(contentType));
     return new HostResponse(200, headers, bytes);
+  }
+
+  private static String mimeForPath(String name) {
+    if (name.endsWith(".html")) return "text/html; charset=UTF-8";
+    if (name.endsWith(".css")) return "text/css; charset=UTF-8";
+    if (name.endsWith(".js")) return "application/javascript; charset=UTF-8";
+    if (name.endsWith(".json")) return "application/json; charset=UTF-8";
+    if (name.endsWith(".txt")) return "text/plain; charset=UTF-8";
+    return "application/octet-stream";
   }
 
   private HostResponse executeGroovy(
       HostRequest request, String packageId, String version, String relativePath)
       throws IOException {
     PackageManifest manifest = provider.manifest(packageId, version);
-    Path contentRoot = provider.contentRoot(packageId, version);
-    Path scriptFile = contentRoot.resolve(manifest.entry()).normalize();
-    if (!scriptFile.startsWith(contentRoot) || !Files.isRegularFile(scriptFile)) {
-      throw new PackageNotFoundException("Groovy entry script not found: " + manifest.entry());
-    }
+    String scriptSource = new String(
+        provider.readContentFile(packageId, version, manifest.entry()), StandardCharsets.UTF_8);
 
     String requestId = UUID.randomUUID().toString();
     Path workspaceDir = provider.workspaceRoot(packageId, version);
@@ -142,7 +134,7 @@ public class PackageHostService implements PackageHostApi {
     String error = null;
     HostResponse response;
     try {
-      response = groovyRunner.execute(packageId, version, scriptFile, context, logLines);
+      response = groovyRunner.execute(packageId, version, scriptSource, context, logLines);
       status = response.status();
     } catch (Throwable throwable) {
       error = throwable.getMessage() == null
@@ -168,6 +160,11 @@ public class PackageHostService implements PackageHostApi {
           List.copyOf(logLines)));
     } catch (IOException ignored) {
       // Request logs are best-effort and must not fail the package response.
+    }
+    try {
+      provider.syncWorkspace(packageId, version, workspaceDir);
+    } catch (RuntimeException ignored) {
+      // Workspace sync failure must not break the hosted request.
     }
     return response;
   }

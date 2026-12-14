@@ -97,9 +97,22 @@ class PackageObservabilityContractTest extends PlatformApiTestBase {
   @Test
   @DisplayName("UC-20 Read and write workspace from Groovy request")
   void uc20WorkspaceFromGroovyRequest() throws Exception {
-    java.nio.file.Path file = DATA_DIR.resolve("workspaces").resolve(id).resolve("1.0.0")
-        .resolve("data/current.json");
-    assertTrue(Files.isRegularFile(file));
-    assertEquals("{\"path\":\"/ping\"}", Files.readString(file));
+    List<Map<String, Object>> workspaceDocs = jsonList(
+        get("/data-resource/api/package-host-workspaces"));
+    Map<String, Object> workspaceDoc = workspaceDocs.stream()
+        .filter(doc -> id.equals(doc.get("packageId"))
+            && "1.0.0".equals(doc.get("version"))
+            && "data/current.json".equals(doc.get("path")))
+        .findFirst()
+        .orElseThrow();
+    Response download = get("/data-resource/api/files/package-host-workspaces/"
+        + String.valueOf(workspaceDoc.get("id")));
+    assertEquals(200, download.statusCode());
+    assertEquals("{\"path\":\"/ping\"}", download.asString());
+
+    List<Map<String, Object>> logDocs = jsonList(get("/data-resource/api/package-host-logs"));
+    assertTrue(logDocs.stream().anyMatch(doc -> id.equals(doc.get("packageId"))
+        && "/ping".equals(doc.get("path"))
+        && "request-log".equals(doc.get("type"))));
   }
 }

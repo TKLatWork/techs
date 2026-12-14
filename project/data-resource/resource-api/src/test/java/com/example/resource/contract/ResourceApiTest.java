@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.example.common.resource.ResourceAppNamespaces;
 import com.example.resource.support.ResourceApiTestBase;
 import io.restassured.response.Response;
 import java.time.Instant;
@@ -25,7 +26,8 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Resource API contract")
 class ResourceApiTest extends ResourceApiTestBase {
 
-  private static final String TEST_APP = "test";
+  private static final String TEST_APP =
+      ResourceAppNamespaces.testApp(ResourceAppNamespaces.DATA_RESOURCE, "api");
   private static final String ID_PREFIX =
       UUID.randomUUID().toString().replace("-", "").substring(0, 8);
 

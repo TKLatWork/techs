@@ -4,6 +4,7 @@ const MODULES = [
   { id: "home", label: "Home" },
   { id: "platform", label: "Package Platform", src: "/platform/index.html" },
   { id: "data-resource", label: "Data Resource", src: "/data-resource/index.html" },
+  { id: "api-index", label: "API Index", src: "/api-index/index.html" },
 ];
 
 export default function App() {

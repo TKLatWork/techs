@@ -107,7 +107,7 @@ window.PACKAGE_HOST_MODULE_MAP = {
       group: "provider-group",
       color: "#16a34a",
       ref: "com.example.platform.provider",
-      description: "Implements the provider port with folder storage: validates/unpacks ZIP archives, lists versions, reads package files, and resolves workspace roots.",
+      description: "Implements the provider port using the Data Resource API: validates/unpacks ZIP archives, stores metadata/files/workspaces/logs as Resource API documents (file docs for binaries), and resolves workspace storage.",
       meta: [
         { label: "Provider", value: "FolderPackageProvider" },
         { label: "Layout", value: "packages/<id>/<version>/" }

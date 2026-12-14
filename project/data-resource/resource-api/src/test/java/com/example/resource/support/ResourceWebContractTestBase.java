@@ -1,5 +1,6 @@
 package com.example.resource.support;
 
+import com.example.common.resource.ResourceAppNamespaces;
 import com.example.resource.api.storage.Storage;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.Browser;
@@ -33,8 +34,6 @@ import org.springframework.test.context.ActiveProfiles;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "resource.store.dir=target/test-resources-web")
 public abstract class ResourceWebContractTestBase {
-
-  private static final String DEFAULT_APP = "todos";
 
   private static Playwright playwright;
   private static Browser browser;
@@ -70,7 +69,8 @@ public abstract class ResourceWebContractTestBase {
     page.navigate(baseUrl() + "/data-resource/");
     page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Resource Editor"))
         .waitFor();
-    waitForStatus("document(s) in " + DEFAULT_APP);
+    page.getByLabel("App").waitFor();
+    waitForStatus("Enter an app to query");
   }
 
   private void launchBrowserIfNeeded() {
@@ -100,11 +100,13 @@ public abstract class ResourceWebContractTestBase {
   }
 
   protected static String newApp() {
-    return "web-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    return ResourceAppNamespaces.testApp(
+        ResourceAppNamespaces.DATA_RESOURCE,
+        "web-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8));
   }
 
   protected void queryApp(String app) {
-    page.locator("input").fill(app);
+    page.getByLabel("App").fill(app);
     clickButton("Query");
     waitForStatus("document(s) in " + app);
   }
@@ -114,7 +116,7 @@ public abstract class ResourceWebContractTestBase {
   }
 
   protected void clickButton(String name) {
-    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name)).click();
+    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name).setExact(true)).click();
   }
 
   protected void waitForStatus(String text) {

@@ -24,6 +24,22 @@ public interface Storage extends AutoCloseable {
 
   Optional<ResourceDocument> update(String app, String id, ResourceDocument document);
 
+  ResourceDocument uploadFile(
+      String app,
+      String id,
+      String path,
+      String ownerId,
+      String packageId,
+      String version,
+      String filename,
+      String mimeType,
+      byte[] content);
+
+  Optional<ResourceDocument> replaceFile(
+      String app, String id, String filename, String mimeType, byte[] content);
+
+  Optional<byte[]> readFileContent(String app, String id);
+
   boolean delete(String app, String id);
 
   void clear();

@@ -6,12 +6,13 @@ import com.example.platform.contract.RequestLogApi;
 import com.example.platform.contract.WorkspaceApi;
 import com.example.platform.host.GroovyPackageRunner;
 import com.example.platform.host.PackageHostService;
-import com.example.platform.provider.FolderPackageProvider;
 import com.example.platform.provider.PackageArchiveValidator;
-import com.example.platform.runtime.FileRequestLogStore;
+import com.example.platform.provider.ResourcePackageProvider;
 import com.example.platform.runtime.PackageLifecycleService;
 import com.example.platform.runtime.PackageRegistry;
-import com.example.platform.runtime.WorkspaceService;
+import com.example.platform.runtime.ResourceRequestLogStore;
+import com.example.platform.runtime.ResourceWorkspaceService;
+import com.example.resource.api.storage.Storage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -35,37 +36,32 @@ public class PlatformApiAutoConfiguration {
   }
 
   @Bean
-  public FolderPackageProvider packageProvider(
-      @Value("${package-host.data-dir:data/package-host}") String directory,
+  public ResourcePackageProvider packageProvider(
+      Storage storage,
       PackageArchiveValidator validator,
       ObjectMapper objectMapper) {
-    return new FolderPackageProvider(
-        DataPaths.resolve(directory, "data/package-host"), validator, objectMapper);
+    return new ResourcePackageProvider(storage, validator, objectMapper);
   }
 
   @Bean
-  public PackageRegistry packageRegistry() {
-    return new PackageRegistry();
+  public PackageRegistry packageRegistry(Storage storage) {
+    return new PackageRegistry(storage);
   }
 
   @Bean
   public PackageLifecycleService packageLifecycleService(
-      FolderPackageProvider provider, PackageRegistry registry) {
+      ResourcePackageProvider provider, PackageRegistry registry) {
     return new PackageLifecycleService(provider, provider, registry);
   }
 
   @Bean
-  public RequestLogApi requestLogApi(
-      @Value("${package-host.data-dir:data/package-host}") String directory,
-      ObjectMapper objectMapper) {
-    return new FileRequestLogStore(
-        DataPaths.resolve(directory, "data/package-host"), objectMapper);
+  public RequestLogApi requestLogApi(Storage storage) {
+    return new ResourceRequestLogStore(storage);
   }
 
   @Bean
-  public WorkspaceApi workspaceApi(
-      @Value("${package-host.data-dir:data/package-host}") String directory) {
-    return new WorkspaceService(DataPaths.resolve(directory, "data/package-host"));
+  public WorkspaceApi workspaceApi(Storage storage) {
+    return new ResourceWorkspaceService(storage);
   }
 
   @Bean
@@ -75,7 +71,7 @@ public class PlatformApiAutoConfiguration {
 
   @Bean
   public PackageHostApi packageHostApi(
-      FolderPackageProvider provider,
+      ResourcePackageProvider provider,
       PackageLifecycleService lifecycle,
       GroovyPackageRunner groovyRunner,
       RequestLogApi requestLogs) {

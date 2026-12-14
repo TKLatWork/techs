@@ -60,6 +60,7 @@ public abstract class PlatformApiTestBase {
   @DynamicPropertySource
   static void packageHostProperties(DynamicPropertyRegistry registry) {
     registry.add("package-host.data-dir", () -> DATA_DIR.toString());
+    registry.add("resource.store.dir", () -> DATA_DIR.resolve("resources").toString());
   }
 
   protected Response get(String path) {

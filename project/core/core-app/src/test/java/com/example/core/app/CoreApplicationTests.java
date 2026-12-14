@@ -29,7 +29,8 @@ import org.springframework.context.ApplicationContext;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
         "resource.store.dir=target/test-resources",
-        "package-host.data-dir=target/test-package-host"
+        "package-host.data-dir=target/test-package-host",
+        "api-index.data-dir=target/test-api-index"
     })
 class CoreApplicationTests {
 
@@ -61,6 +62,11 @@ class CoreApplicationTests {
     assertEquals(200, resource.statusCode());
     assertTrue(resource.body().contains("<div id=\"root\"></div>"));
     assertBundleAssetsLoad(resource.body());
+
+    HttpResponse<String> apiIndex = get("/api-index/");
+    assertEquals(200, apiIndex.statusCode());
+    assertTrue(apiIndex.body().contains("<div id=\"root\"></div>"));
+    assertBundleAssetsLoad(apiIndex.body());
   }
 
   @Test
@@ -75,6 +81,11 @@ class CoreApplicationTests {
     HttpResponse<String> packages = get("/api/packages");
     assertEquals(200, packages.statusCode());
     assertTrue(packages.body().startsWith("["));
+
+    HttpResponse<String> apiIndex = get("/api-index/api");
+    assertEquals(200, apiIndex.statusCode());
+    assertTrue(apiIndex.body().contains("\"_links\""));
+    assertTrue(apiIndex.body().contains("\"api-index\""));
   }
 
   private void assertBundleAssetsLoad(String html) throws Exception {

@@ -37,12 +37,12 @@ public class GroovyPackageRunner {
   public HostResponse execute(
       String packageId,
       String version,
-      Path scriptFile,
+      String scriptSource,
       RequestContext context,
       List<String> logLines) throws Exception {
     Class<?> scriptClass = scriptClasses.computeIfAbsent(
         packageId + "@" + version,
-        key -> compile(packageId, version, scriptFile));
+        key -> compile(packageId, version, scriptSource));
     Script script = (Script) scriptClass.getDeclaredConstructor().newInstance();
     script.setBinding(new Binding());
     Logger logger = capturingLogger(logLines);
@@ -60,12 +60,11 @@ public class GroovyPackageRunner {
     return toResponse(result);
   }
 
-  private Class<?> compile(String packageId, String version, Path scriptFile) {
+  private Class<?> compile(String packageId, String version, String source) {
     try {
-      String source = Files.readString(scriptFile, StandardCharsets.UTF_8);
       return classLoader.parseClass(source, packageId + "-" + version + ".groovy");
-    } catch (IOException exception) {
-      throw new IllegalStateException("Unable to read Groovy script: " + scriptFile, exception);
+    } catch (Exception exception) {
+      throw new IllegalStateException("Unable to compile Groovy script: " + exception.getMessage(), exception);
     }
   }
 

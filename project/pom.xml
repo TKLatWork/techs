@@ -24,6 +24,7 @@
     <module>core</module>
     <module>package-platform</module>
     <module>data-resource</module>
+    <module>api-index</module>
   </modules>
 
   <properties>

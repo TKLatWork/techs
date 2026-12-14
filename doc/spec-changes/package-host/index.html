@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -41,10 +41,10 @@
 
           <h2>Meta</h2>
           <ul>
-            <li>Version: 0.9.0</li>
+            <li>Version: 1.2.0</li>
             <li>ShortName: Doc-PkgHost</li>
             <li>Change must have user approval: True</li>
-            <li>Status: v0.7 package detail Open action and REST Requestor implemented; tests passing</li>
+            <li>Status: v0.7 + Data Resource API storage migration implemented; package-host app namespace registry and tests implemented</li>
           </ul>
 
           <h2>Terminology</h2>
@@ -75,7 +75,9 @@
             <li>Package versions are immutable; update means submit a new version and optionally switch to it.</li>
             <li>Package storage is behind a provider port; the first provider is folder-based.</li>
             <li>Every backend package request records a request log and has an isolated workspace directory.</li>
-            <li>Package host runtime data must use the repository <code>data/</code> folder with a dedicated subfolder <code>data/package-host/</code>.</li>
+            <li>All package-host data storage (package/version metadata, active-version state, package files/content, entry scripts, workspaces, and request logs) must use the Data Resource API (<code>/data-resource/api</code>), not direct filesystem storage; files are uploaded/downloaded via Data Resource API file APIs (<code>POST/PUT/GET/HEAD /data-resource/api/files/{app}[/{id}]</code>) with metadata ResourceDocuments (<code>type=file</code>, filename, mimeType, size) and separately stored raw bytes.</li>
+            <li>Package host runtime data is therefore persisted inside the Data Resource store under the repository <code>data/resources/</code> folder via dedicated app namespaces (not direct <code>data/package-host</code> files).</li>
+            <li><strong>App namespace ownership:</strong> package-host owns only <code>package-host-*</code> Resource API apps (<code>package-host-packages</code>, <code>package-host-state</code>, <code>package-host-files</code>, <code>package-host-workspaces</code>, <code>package-host-logs</code>); other modules must not read or write these apps.</li>
             <li>The Package UI manages existing packages: search/query, view, load, unload, switch, and delete inactive versions/packages.</li>
             <li>The Package UI edits a version's manifest entry file (<code>index.html</code> or <code>main.groovy</code>) in place and saves/submits it through the admin API; manifest and version identity remain unchanged, and Groovy script caches invalidate after a successful save.</li>
             <li>The Package UI can create a brand-new static or Groovy package directly from the editor when no packages exist (or via the New package action), using <code>POST /api/packages/from-editor</code>.</li>
@@ -157,11 +159,18 @@
             <li><strong>Unload</strong>: clear active version; stored files remain.</li>
             <li><strong>Switch</strong>: atomically change active version; rollback on failure.</li>
           </ol>
-          <pre class="bg-body-tertiary p-3 rounded"><code>data/package-host/
-  packages/&lt;packageId&gt;/&lt;version&gt;/   manifest, archive, content
-  workspaces/&lt;packageId&gt;/&lt;version&gt;/
-  logs/&lt;packageId&gt;/&lt;version&gt;/requests.jsonl</code></pre>
-          <p>Default provider root: <code>data/package-host/</code>; configurable via <code>package-host.data-dir</code>.</p>
+          <p>Planned Resource API app namespaces (all through <code>/data-resource/api/{app}</code>):</p>
+          <table class="table table-sm">
+            <thead><tr><th>Resource API app</th><th>Stored data</th></tr></thead>
+            <tbody>
+              <tr><td><code>package-host-packages</code></td><td>Package/version metadata and manifests (id, title, type, version, entry, state, order, enabled).</td></tr>
+              <tr><td><code>package-host-state</code></td><td>Active version per package and unloaded-state markers.</td></tr>
+              <tr><td><code>package-host-files</code></td><td>File upload/download API app for archives, content files, and entry files (<code>index.html</code>/<code>main.groovy</code>): id = logical path, metadata ResourceDocument <code>type=file</code> (filename, mimeType, size, checksum) + raw bytes.</td></tr>
+              <tr><td><code>package-host-workspaces</code></td><td>Backend workspace files via file upload/download APIs (packageId, version, relativePath, mimeType, size + raw bytes).</td></tr>
+              <tr><td><code>package-host-logs</code></td><td>Request log documents (<code>requestId</code>, packageId, version, method, path, status, durationMs, timestamp, error, logLines).</td></tr>
+            </tbody>
+          </table>
+          <p>Files and metadata are read/written via a Resource API client/storage adapter; the folder-based provider is replaced by a Resource-API-backed provider implementation.</p>
 
           <h3>Testing approach</h3>
           <ul>
@@ -174,6 +183,7 @@
             <li><strong>Admin UI:</strong> Playwright contract tests live in <code>platform-api</code> test sources and boot the real app with <code>@SpringBootTest(RANDOM_PORT)</code> using built <code>platform-web</code> assets at <code>/platform/</code> and a temp <code>package-host.data-dir</code>. Headless Chrome uses the repo's <code>chrome.bin</code> assumption pattern; tests seed static and Groovy package ZIPs through the Admin API, clean fixtures per test, and cover UC-21 through UC-25 with role-based locators: upload ZIP, search/query, load/unload/switch state, delete, entry file edit/save, request log detail, and workspace file preview.</li>
             <li><strong>Entry file editing:</strong> API tests cover reading and updating <code>index.html</code> and <code>main.groovy</code>, static host reflecting saved content, Groovy syntax rejection (400), cache invalidation after valid save, and path safety; Playwright tests cover loading the editor, Save/Submit, and refreshed host output.</li>
             <li><strong>Create from editor:</strong> UC-26 API tests cover static/Groovy creation from source, duplicate conflict, Groovy syntax rejection, loading and hosting created content; Playwright tests cover opening New package, filling fields/source, creating when the list is empty, and verifying persisted content.</li>
+            <li><strong>Resource API storage migration:</strong> tests verify package metadata, active state, package/content/entry files, workspace files, and request logs are persisted/read through Data Resource API apps (no direct filesystem writes), including file upload/download round-trip and consumer isolation.</li>
             <li><strong>Package detail actions:</strong> UC-27 Playwright tests cover Open package visible only for static packages and pointing to the active host URL; UC-28 Playwright/API tests cover REST Requestor method/path/headers/body send, response status/headers/body display, error states, and request-log recording.</li>
             <li>Run through the Maven reactor with <code>mvn test</code>; keep fixtures small, deterministic, and cleaned up per test.</li>
             <li>UI contract tests capture screenshots at key steps; all contract test results and screenshots are written to an HTML report at <code>platform-api/target/test-report/index.html</code>.</li>
@@ -185,6 +195,7 @@
             <li>Groovy request ABI will be finalized before runtime implementation.</li>
             <li>Admin API/UI assumes trusted/local operator access in first delivery.</li>
             <li>Saving the entry file mutates the stored version's entry file in place; confirm whether <code>updatedAt</code>/audit metadata is required and whether active Groovy saves should validate-compile before accepting.</li>
+            <li>Confirm file upload size limits/chunking strategy in the Data Resource API file APIs for large package archives/workspaces.</li>
           </ul>
 
         </div>
@@ -367,6 +378,31 @@
                 <li>Controls: method selector (GET/POST/PUT/PATCH/DELETE/HEAD), path input, query params/headers key-value editor, JSON/text body editor, Send button.</li>
                 <li>Response panel: status, duration, response headers, formatted body, error display; requests hit the real host route so request logs capture them.</li>
                 <li>Playwright UC-28 tests cover GET/POST send, response display, error handling, and log visibility; screenshot/report coverage.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">13. Migrate package storage to Data Resource API</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Add Resource API client/storage adapter implementing package/version/state/file/workspace/log persistence via Resource API apps (<code>package-host-packages</code>, <code>-state</code>, <code>-files</code>, <code>-workspaces</code>, <code>-logs</code>).</li>
+                <li>Replace <code>FolderPackageProvider</code> default with Resource-API-backed provider; use file upload/replace/download APIs for package/content/entry/workspace files; read/write entry scripts and package files through file APIs.</li>
+                <li>Store active/unloaded lifecycle state in <code>package-host-state</code> (restart-safe); store request logs and workspace files as resource documents.</li>
+                <li>Add contract tests (UC-29/UC-30/UC-31) proving all persistence goes through Data Resource API with no direct filesystem writes, plus migration/seed behavior and Core integration tests.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">14. App namespace ownership alignment</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Keep all package-host Resource API access under the <code>package-host-*</code> namespace and reference the shared ownership rule in the data-resource spec.</li>
+                <li>Add a test/registry assertion that <code>PackageHostApps</code> only declares <code>package-host-*</code> app names and no cross-module app is referenced.</li>
+                <li>Confirm existing package-host data needs no rename/migration; hosted POC packages remain isolated inside package-host apps.</li>
               </ul>
             </section>
           </div>

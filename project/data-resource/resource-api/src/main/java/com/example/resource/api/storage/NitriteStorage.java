@@ -19,10 +19,14 @@ import org.dizitart.no2.mvstore.MVStoreModule;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +40,7 @@ public class NitriteStorage implements Storage {
 
   private final Nitrite database;
   private final NitriteCollection collection;
+  private final NitriteCollection fileBlobs;
 
   public NitriteStorage(Path baseDir) throws IOException {
     Files.createDirectories(baseDir);
@@ -45,6 +50,8 @@ public class NitriteStorage implements Storage {
     this.collection = database.getCollection("resources");
     collection.createIndex(
         IndexOptions.indexOptions(IndexType.NON_UNIQUE), "app", "id", "type");
+    this.fileBlobs = database.getCollection("file_blobs");
+    fileBlobs.createIndex(IndexOptions.indexOptions(IndexType.NON_UNIQUE), "app", "id");
   }
 
   @Override
@@ -113,6 +120,7 @@ public class NitriteStorage implements Storage {
     created.setCreatedAt(now);
     created.setUpdatedAt(now);
     collection.insert(toDocument(created));
+    database.commit();
     return created;
   }
 
@@ -135,17 +143,104 @@ public class NitriteStorage implements Storage {
     updated.setUpdatedAt(now);
     collection.remove(byId(app, id));
     collection.insert(toDocument(updated));
+    database.commit();
     return Optional.of(updated);
   }
 
   @Override
+  public synchronized ResourceDocument uploadFile(
+      String app,
+      String id,
+      String path,
+      String ownerId,
+      String packageId,
+      String version,
+      String filename,
+      String mimeType,
+      byte[] content) {
+    if (content == null) throw new IllegalArgumentException("file content is required");
+    String fileId = id == null || id.isBlank() ? UUID.randomUUID().toString() : id.trim();
+    if (collection.find(byId(app, fileId)).firstOrNull() != null) {
+      throw new ResourceConflictException("file id already exists: " + fileId);
+    }
+    String now = Instant.now().toString();
+    String finalFilename = hasText(filename) ? filename.trim() : defaultFilename(path, fileId);
+    String finalMime = hasText(mimeType) ? mimeType.trim() : "application/octet-stream";
+    ResourceDocument document = new ResourceDocument(fileId, null);
+    document.setApp(app);
+    document.setType("file");
+    document.setCreatedAt(now);
+    document.setUpdatedAt(now);
+    document.setValue("filename", finalFilename);
+    document.setValue("mimeType", finalMime);
+    document.setValue("size", content.length);
+    document.setValue("checksum", sha256(content));
+    if (hasText(path)) document.setValue("path", path);
+    if (hasText(ownerId)) document.setValue("ownerId", ownerId);
+    if (hasText(packageId)) document.setValue("packageId", packageId);
+    if (hasText(version)) document.setValue("version", version);
+    collection.insert(toDocument(document));
+    writeBlob(app, fileId, content);
+    database.commit();
+    return document;
+  }
+
+  @Override
+  public synchronized Optional<ResourceDocument> replaceFile(
+      String app, String id, String filename, String mimeType, byte[] content) {
+    if (content == null) throw new IllegalArgumentException("file content is required");
+    Document existing = collection.find(byId(app, id)).firstOrNull();
+    if (existing == null) return Optional.empty();
+    ResourceDocument model = toResourceDocument(existing);
+    if (!"file".equals(model.getType())) {
+      throw new IllegalArgumentException("document is not a file: " + id);
+    }
+    String finalFilename = hasText(filename)
+        ? filename.trim()
+        : String.valueOf(model.values().getOrDefault("filename", defaultFilename(null, id)));
+    String finalMime = hasText(mimeType)
+        ? mimeType.trim()
+        : String.valueOf(model.values().getOrDefault("mimeType", "application/octet-stream"));
+    Map<String, Object> values = new LinkedHashMap<>(model.values());
+    values.put("filename", finalFilename);
+    values.put("mimeType", finalMime);
+    values.put("size", content.length);
+    values.put("checksum", sha256(content));
+    String now = Instant.now().toString();
+    ResourceDocument updated = new ResourceDocument(id, values);
+    updated.setApp(app);
+    updated.setType("file");
+    updated.setCreatedAt(model.getCreatedAt() == null ? now : model.getCreatedAt());
+    updated.setUpdatedAt(now);
+    collection.remove(byId(app, id));
+    collection.insert(toDocument(updated));
+    writeBlob(app, id, content);
+    database.commit();
+    return Optional.of(updated);
+  }
+
+  @Override
+  public synchronized Optional<byte[]> readFileContent(String app, String id) {
+    Document blob = fileBlobs.find(byId(app, id)).firstOrNull();
+    if (blob == null) return Optional.empty();
+    Object content = blob.get("content");
+    if (content instanceof byte[] bytes) return Optional.of(bytes);
+    return Optional.empty();
+  }
+
+  @Override
   public synchronized boolean delete(String app, String id) {
-    return collection.remove(byId(app, id)).getAffectedCount() > 0;
+    boolean removed = collection.remove(byId(app, id)).getAffectedCount() > 0;
+    fileBlobs.remove(byId(app, id));
+    database.commit();
+    return removed;
   }
 
   @Override
   public synchronized void clear() {
     collection.clear();
+    fileBlobs.clear();
+    database.commit();
   }
 
   @Override
@@ -176,6 +271,7 @@ public class NitriteStorage implements Storage {
         filters.add(where(field.getField()).eq(field.getValue()));
       }
     }
+    if (filters.size() == 1) return filters.get(0);
     return Filter.and(filters.toArray(Filter[]::new));
   }
 
@@ -246,6 +342,32 @@ public class NitriteStorage implements Storage {
       case "updatedAt" -> document.get("updatedAt");
       default -> document.get(field);
     };
+  }
+
+  private void writeBlob(String app, String id, byte[] content) {
+    fileBlobs.remove(byId(app, id));
+    Document blob = Document.createDocument();
+    blob.put("app", app);
+    blob.put("id", id);
+    blob.put("content", content);
+    fileBlobs.insert(blob);
+  }
+
+  private static String defaultFilename(String path, String id) {
+    String source = hasText(path) ? path : id;
+    if (source == null) return "file";
+    int slash = Math.max(source.lastIndexOf('/'), source.lastIndexOf('\\'));
+    String name = slash >= 0 ? source.substring(slash + 1) : source;
+    return name.isBlank() ? "file" : name;
+  }
+
+  private static String sha256(byte[] content) {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      return "sha256:" + HexFormat.of().formatHex(digest.digest(content));
+    } catch (Exception exception) {
+      throw new IllegalStateException("SHA-256 unavailable", exception);
+    }
   }
 
   private static boolean hasText(String value) {

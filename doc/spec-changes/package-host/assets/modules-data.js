@@ -1,6 +1,6 @@
 window.PACKAGE_HOST_PLAN = {
   change: "package-host",
-  version: "0.1.0",
+  version: "1.0.0",
   shortName: "Doc-PkgHost",
   targets: ["project/package-platform"],
   urlPatterns: {
@@ -23,7 +23,8 @@ window.PACKAGE_HOST_PLAN = {
         "Keep contract types free of Spring and provider implementation dependencies.",
         "Every contract file carries a versioned meta header and requires user approval for changes.",
         "Contract models are shared by backend runtime, provider, admin API, and admin UI payloads.",
-        "Define EntryFile content models and entry file read/update operations for manifest entry index.html/main.groovy."
+        "Define EntryFile content models and entry file read/update operations for manifest entry index.html/main.groovy.",
+        "Define integration contracts with Data Resource API for all package-host persistence, including ResourceDocument file convention for binary/large files."
       ],
       draftUi: {
         title: "Contracts catalog",
@@ -145,16 +146,17 @@ public interface PackageProvider {
       id: "package-provider",
       name: "Package Provider",
       location: "platform-api/src/main/java/com/example/platform/provider/",
-      responsibility: "Provider port and folder-based implementation for validated ZIP storage, version listing, file access, and workspace roots.",
-      contracts: ["PackageProvider", "PackageArchiveValidator"],
-      useCases: ["UC-7", "UC-8", "UC-9", "UC-10", "UC-11"],
+      responsibility: "Provider port and Data Resource API-backed implementation for validated package storage, version listing, file/entry access, and workspace persistence (no direct filesystem storage).",
+      contracts: ["PackageProvider", "PackageArchiveValidator", "ResourcePackageProvider", "ResourceApiStorageClient"],
+      useCases: ["UC-7", "UC-8", "UC-9", "UC-10", "UC-11", "UC-29", "UC-30"],
       requirements: [
         "Validate ZIP archives before storage: manifest present, manifest schema valid, type is static or groovy, entry exists, no absolute paths, no '..' traversal, and size limits respected.",
-        "Store immutable versions under packages/<packageId>/<version>/ with extracted content and original archive.",
+        "All storage uses Data Resource API apps: package-host-packages (metadata/manifests), package-host-state (active/unloaded state), package-host-files (file upload/download API for archives/content/entry files), package-host-workspaces (file upload/download API for workspace files), package-host-logs.",
+        "Own only package-host-* Resource API apps per module app ownership rule; never read or write another module's apps.",
+        "Store files via Data Resource API file upload/download APIs: metadata ResourceDocuments (type=file, filename, mimeType, size, checksum) plus raw bytes; read/write/replace/delete through Resource API file client.",
         "Reject duplicate package/version combinations.",
-        "Provide package file lookup and workspace root paths within the configured data directory.",
-        "Read and atomically update the manifest entry file (content/index.html or content/main.groovy) while preserving manifest and version identity.",
-        "Keep the provider behind a port so a future remote/database provider can replace the folder implementation."
+        "Read and update the manifest entry file (index.html/main.groovy) as a file document while preserving manifest and version identity.",
+        "Replace FolderPackageProvider as default; keep provider port for test/fake implementations."
       ],
       draftUi: {
         title: "Provider storage view",
@@ -243,7 +245,7 @@ public final class PackageArchiveValidator {
       contracts: ["PackageRegistry", "PackageLifecycleService"],
       useCases: ["UC-3", "UC-4", "UC-5"],
       requirements: [
-        "Track stored versions and the single active version per package ID in memory backed by provider state.",
+        "Persist active/unloaded state in Data Resource API app package-host-state so load/unload/switch survive restart.",
         "Load verifies runtime prerequisites before activating; failures keep previous active version.",
         "Unload clears the active version but retains stored files.",
         "Switch version atomically replaces the active version; rollback on failure.",
@@ -431,6 +433,7 @@ public interface GroovyPackageRunner {
       contracts: ["RequestLogStore", "WorkspaceManager", "WorkspaceService"],
       useCases: ["UC-16", "UC-17", "UC-18", "UC-19", "UC-20"],
       requirements: [
+        "Persist request log entries as Resource API documents in app package-host-logs (and workspace files in package-host-workspaces) with filters/paging through the existing APIs.",
         "Append one request log record per Groovy backend request including requestId, package/version, timestamp, method, path, status, duration, error, and captured log lines.",
         "Support paginated log listing with filters for version, status range, method, path, and time.",
         "Resolve a persistent workspace directory per package/version under the provider boundary.",
@@ -923,7 +926,8 @@ public class PackageAdminController implements PackageAdminApi {
     { contract: "PackageProvider", useCases: ["UC-7 Store validated package", "UC-8 List stored versions", "UC-9 Read package files", "UC-10 Resolve workspace root", "UC-11 Remove stored version"] },
     { contract: "PackageHostApi", useCases: ["UC-12 Serve static package", "UC-13 Execute Groovy package", "UC-14 Route active vs pinned version", "UC-15 Handle missing/unloaded package"] },
     { contract: "ObservabilityApi", useCases: ["UC-16 List request logs", "UC-17 View request detail/log lines", "UC-18 Browse workspace files", "UC-19 Preview workspace file", "UC-20 Read/write workspace from Groovy request"] },
-    { contract: "Admin UI", useCases: ["UC-21 Submit package from UI", "UC-22 Load/unload/switch from UI", "UC-23 Inspect logs and workspace from UI", "UC-24 Query, view, and delete existing packages from UI", "UC-25 Edit and save package entry file from UI", "UC-26 Create a new package from editor source", "UC-27 Open package for web packages", "UC-28 Send REST requests to backend packages"] }
+    { contract: "Admin UI", useCases: ["UC-21 Submit package from UI", "UC-22 Load/unload/switch from UI", "UC-23 Inspect logs and workspace from UI", "UC-24 Query, view, and delete existing packages from UI", "UC-25 Edit and save package entry file from UI", "UC-26 Create a new package from editor source", "UC-27 Open package for web packages", "UC-28 Send REST requests to backend packages"] },
+    { contract: "ResourceApiStorage", useCases: ["UC-29 Persist package metadata/state via Data Resource API", "UC-30 Persist/read package & workspace files as Resource API file documents", "UC-31 Persist/query request logs via Data Resource API"] }
   ],
   phases: [
     { phase: 0, name: "Plan approval", scope: "Freeze plan, contracts, manifest schema, URL pattern." },
@@ -931,6 +935,7 @@ public class PackageAdminController implements PackageAdminApi {
     { phase: 2, name: "Static host and admin API", scope: "Static hosting, /p route resolution, package management API." },
     { phase: 3, name: "Groovy runtime and observability", scope: "Groovy execution, request logs, workspace APIs." },
     { phase: 4, name: "Admin UI", scope: "React package management, upload, logs, and workspace views." },
-    { phase: 5, name: "Hardening", scope: "Limits, retention, concurrency, error handling, docs." }
+    { phase: 5, name: "Hardening", scope: "Limits, retention, concurrency, error handling, docs." },
+    { phase: 6, name: "Data Resource API storage migration", scope: "Resource API client/provider adapters for metadata, state, files, workspaces, logs; tests UC-29..UC-31." }
   ]
 };

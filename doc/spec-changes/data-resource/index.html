@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc — Data Resource Change</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../skills/diagram-stage-components/assets/diagram.css">
+<link rel="stylesheet" href="assets/modules-tab.css">
+<link rel="stylesheet" href="assets/draft-ui-demo.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js" defer></script>
+</head>
+<body>
+<div class="container my-4">
+  <div class="card">
+    <div class="card-body">
+      <h1>Data Resource</h1>
+
+      <ul class="nav nav-tabs" id="change-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-info-btn" data-bs-toggle="tab" data-bs-target="#tab-info" type="button" role="tab" aria-controls="tab-info" aria-selected="true">Info</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-map-btn" data-bs-toggle="tab" data-bs-target="#tab-map" type="button" role="tab" aria-controls="tab-map" aria-selected="false">Modules Map</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-modules-btn" data-bs-toggle="tab" data-bs-target="#tab-modules" type="button" role="tab" aria-controls="tab-modules" aria-selected="false">Modules</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-plan-btn" data-bs-toggle="tab" data-bs-target="#tab-plan" type="button" role="tab" aria-controls="tab-plan" aria-selected="false">Implementation Plan</button>
+        </li>
+        <li class="nav-item ms-auto d-flex align-items-center py-1" role="presentation">
+          <label for="module-select" class="visually-hidden">Select module</label>
+          <select id="module-select" class="form-select form-select-sm" aria-label="Select module" style="min-width: 200px;"></select>
+        </li>
+      </ul>
+
+      <div class="tab-content mt-3">
+        <div class="tab-pane fade show active" id="tab-info" role="tabpanel" aria-labelledby="tab-info-btn">
+
+          <h2>Meta</h2>
+          <ul>
+            <li>Version: 0.8.0</li>
+            <li>ShortName: Doc-DataResource</li>
+            <li>Change must have user approval: True</li>
+            <li>Status: Baseline + Resource Web redo + file upload/download APIs implemented; app-namespace ownership registry, tests, and fixture migration implemented</li>
+          </ul>
+
+          <h2>Terminology</h2>
+          <table class="table table-sm">
+            <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>Resource API</td><td>Generic JSON CRUD API for app-scoped documents served under <code>/data-resource/api</code>.</td></tr>
+              <tr><td>App</td><td>Logical namespace grouping resource documents; stored as <code>app</code> meta field.</td></tr>
+              <tr><td>ResourceDocument</td><td>Document with meta fields <code>id</code>, <code>app</code>, <code>type</code>, <code>createdAt</code>, <code>updatedAt</code> plus arbitrary flat JSON values.</td></tr>
+              <tr><td>ResourceQuery</td><td>Typed query with meta filters, value field filters (<code>FieldFilter</code>), and sort orders (<code>SortOrder</code>).</td></tr>
+              <tr><td>ResourcePage</td><td>Paged result containing items, page, size, total, and totalPages.</td></tr>
+              <tr><td>ResourceOptions</td><td>Distinct values for a field in an app filtered by a query.</td></tr>
+              <tr><td>Storage</td><td>Storage port for resource documents; current implementation is Nitrite MVStore.</td></tr>
+              <tr><td>Module App Namespace</td><td>Prefix owned by one consuming module; app names must match <code>&lt;module-id&gt;-*</code> and belong to that module only.</td></tr>
+              <tr><td>Owned App</td><td>A Resource API app registered by its owning module and used only by that module (for example <code>package-host-logs</code>).</td></tr>
+            </tbody>
+          </table>
+
+          <h2>Rules</h2>
+          <ul>
+            <li>Target module is <code>project/data-resource</code> (<code>resource-api</code>, <code>resource-web</code>) hosted by <code>project/core/core-app</code>.</li>
+            <li>Documents are grouped by <code>app</code>; apps are listed sorted and created implicitly on first document write.</li>
+            <li>Unknown/missing ids return 404; invalid app/field arguments return 400 with <code>{"error": "..."}</code>.</li>
+            <li>Document values are serialized flat alongside meta fields; updates preserve <code>createdAt</code> and refresh <code>updatedAt</code>.</li>
+            <li>IDs are caller-supplied or generated as UUID when absent; duplicates are rejected by the store.</li>
+            <li>Query filters combine with AND; sort orders apply in list order with <code>asc</code>/<code>desc</code>.</li>
+            <li>Storage root defaults to <code>data/resources/</code> (resolved from module working dirs to the repo data folder) via <code>resource.store.dir</code>.</li>
+            <li>Web UI at <code>/data-resource/</code> provides app query, document list, JSON editor, create/save/delete.</li>
+            <li><strong>Canonical storage rule:</strong> all modules store their data through the Data Resource API; modules must not keep their own local files/databases. Metadata, state, snapshots, logs, and guides use ResourceDocuments; files are stored using the Resource API file-document convention.</li>
+            <li><strong>File-document convention:</strong> files are stored as a metadata ResourceDocument (<code>type=file</code>, <code>filename</code>, <code>mimeType</code>, <code>size</code>, <code>path</code>, <code>ownerId</code>, <code>checksum</code>, timestamps) plus raw bytes stored separately by the Data Resource storage layer; bytes are uploaded/downloaded through dedicated multipart/octet-stream file APIs (no embedded content payload in JSON).</li>
+            <li><strong>Module app ownership rule:</strong> every module that uses the Data Resource API must store and query data only under app names owned by that module and prefixed with its own module namespace (<code>&lt;module-id&gt;-*</code>); writing or reading another module's app is forbidden.</li>
+            <li><strong>App namespace registry:</strong> each consuming module declares its owned apps in its module spec and the Resource API consumer review table; new apps require a prefix owned by the module and an explicit registry entry.</li>
+            <li><strong>Cross-module access:</strong> modules exchange data through the owning module's API, never by reading or writing the owner's Resource API apps directly.</li>
+            <li><strong>Provider and test exception:</strong> <code>data-resource</code> defines no production consumer apps; its tests use isolated temporary stores and module-prefixed test app names (<code>test-data-resource-*</code>).</li>
+            <li><strong>Hosted packages are not modules:</strong> package-host workspaces/logs belong to <code>package-host-*</code> apps even when they store data for hosted packages such as POC web/backend packages.</li>
+          </ul>
+
+          <h2>Content</h2>
+
+          <h3>Summary</h3>
+          <table class="table table-sm">
+            <tbody>
+              <tr><th>Change</th><td>data-resource</td></tr>
+              <tr><th>Target module</th><td><code>project/data-resource</code></td></tr>
+              <tr><th>Status</th><td>Current implementation documented / tests passing</td></tr>
+              <tr><th>Goal</th><td>Offer generic app-scoped JSON resource storage with typed querying, paging, field options, REST CRUD, and a lightweight web editor.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>API endpoints</h3>
+          <table class="table table-sm">
+            <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /data-resource/api</code></td><td>List app names.</td></tr>
+              <tr><td><code>GET /data-resource/api/{app}</code></td><td>List documents with query filters/sort.</td></tr>
+              <tr><td><code>GET /data-resource/api/{app}/page</code></td><td>Paged documents; params <code>page</code> (0), <code>size</code> (20) plus query filters.</td></tr>
+              <tr><td><code>GET /data-resource/api/{app}/options</code></td><td>Distinct values for required <code>field</code> within query results.</td></tr>
+              <tr><td><code>POST /data-resource/api/{app}</code></td><td>Create document; returns 201 with meta timestamps and generated UUID if id omitted.</td></tr>
+              <tr><td><code>GET /data-resource/api/{app}/{id}</code></td><td>Fetch one document; 404 when missing.</td></tr>
+              <tr><td><code>PUT /data-resource/api/{app}/{id}</code></td><td>Replace document values/type; preserves <code>createdAt</code>, updates <code>updatedAt</code>.</td></tr>
+              <tr><td><code>DELETE /data-resource/api/{app}/{id}</code></td><td>Delete document; for <code>type=file</code> also deletes stored raw bytes; 204 on success, 404 when missing.</td></tr>
+              <tr><td><code>POST /data-resource/api/files/{app}</code></td><td>Upload file (multipart <code>file</code>; optional <code>id</code>/<code>path</code>/<code>ownerId</code>/<code>filename</code>/<code>mimeType</code>); creates file metadata ResourceDocument + raw blob; returns 201 metadata.</td></tr>
+              <tr><td><code>PUT /data-resource/api/files/{app}/{id}</code></td><td>Replace uploaded file bytes/metadata (multipart); updates size/mimeType/filename/updatedAt; returns 200 metadata.</td></tr>
+              <tr><td><code>GET /data-resource/api/files/{app}/{id}</code></td><td>Download raw file bytes with stored Content-Type and Content-Disposition headers; 404 when missing.</td></tr>
+              <tr><td><code>HEAD /data-resource/api/files/{app}/{id}</code></td><td>File metadata headers only (size, ETag/checksum, mimeType, modified time).</td></tr>
+              <tr><td><code>GET /data-resource/api/{app}?type=file</code></td><td>Query/list file metadata documents using existing resource query API.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Storage and data model</h3>
+          <ul>
+            <li>Store: Nitrite MVStore file <code>data/resources/resources.db</code>; collection <code>resources</code> with non-unique indexes on <code>app</code>, <code>id</code>, <code>type</code>.</li>
+            <li>Directory resolution uses <code>DataPaths.resolve</code> so <code>data/resources</code> points to the repository data folder even from module working dirs.</li>
+            <li>Meta fields are typed on <code>ResourceQuery</code>; additional field filters use <code>fields[i].field</code> / <code>fields[i].value</code>; sort uses <code>sort[i].field</code> / <code>sort[i].direction</code>.</li>
+            <li>Data Resource API is the single persistence layer for all modules; consumers use dedicated app namespaces.</li>
+          </ul>
+
+          <h3>File upload/download conventions (for consumer modules)</h3>
+          <p>File metadata is a normal ResourceDocument (<code>type=file</code>) with no embedded content; raw bytes live in the storage blob area and are exchanged only through the file upload/download APIs.</p>
+          <pre class="bg-body-tertiary p-3 rounded"><code>// metadata ResourceDocument (returned by POST/PUT files API and GET /{app}/{id})
+{
+  "id": "packages/task-service/1.0.0/main.groovy",
+  "app": "package-host-files",
+  "type": "file",
+  "packageId": "task-service",
+  "version": "1.0.0",
+  "path": "main.groovy",
+  "filename": "main.groovy",
+  "mimeType": "text/x-groovy",
+  "size": 1820,
+  "checksum": "sha256:...",
+  "createdAt": "...",
+  "updatedAt": "..."
+}
+
+// upload (multipart/form-data)
+POST /data-resource/api/files/package-host-files
+  file=<main.groovy bytes>; id=packages/task-service/1.0.0/main.groovy; mimeType=text/x-groovy
+
+// download raw bytes
+GET /data-resource/api/files/package-host-files/packages%2Ftask-service%2F1.0.0%2Fmain.groovy</code></pre>
+          <ul>
+            <li>Uploads enforce configured max file size, reject empty files, infer filename/mimeType when omitted, reject duplicate ids (409), and return metadata with size/checksum/updatedAt.</li>
+            <li>Downloads return raw bytes with Content-Type, Content-Disposition, Content-Length, and ETag/checksum headers; HEAD returns headers only.</li>
+            <li>Replace updates metadata + blob atomically; delete metadata cascades deletion of raw bytes; list/query uses existing Resource API <code>type=file</code> filters.</li>
+            <li>Consumers (package-host/api-index) use these file APIs for archives, entry files, workspace files, OpenAPI snapshots, and Markdown guides; metadata/state/logs remain normal ResourceDocuments.</li>
+          </ul>
+          <h4 class="h6">App namespace ownership review</h4>
+          <table class="table table-sm">
+            <thead><tr><th>Module</th><th>Module namespace</th><th>Resource API apps</th><th>Review result</th><th>Action / result</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>Package Host (<code>project/package-platform</code>)</td>
+                <td><code>package-host-*</code></td>
+                <td><code>package-host-packages</code> (metadata), <code>package-host-state</code> (active/unloaded), <code>package-host-files</code> (file API: archives/content/entry files), <code>package-host-workspaces</code> (file API: workspace files), <code>package-host-logs</code> (request logs).</td>
+                <td>Compliant: all 5 production apps use the package-host namespace; constants are centralized in <code>PackageHostApps</code>.</td>
+                <td>Names kept; shared rule referenced; <code>PackageHostAppNamespaceTest</code> enforces owned namespace.</td>
+              </tr>
+              <tr>
+                <td>API Index (<code>project/api-index</code>)</td>
+                <td><code>api-index-*</code></td>
+                <td><code>api-index-items</code> (items/config), <code>api-index-openapi</code> (file API: OpenAPI snapshot files), <code>api-index-guides</code> (file API: reserved for Markdown guide files).</td>
+                <td>Compliant: all 3 production apps use the api-index namespace; constants are centralized in <code>ResourceApiItemStore</code>.</td>
+                <td>Names kept; shared rule referenced; <code>ApiIndexAppNamespaceTest</code> enforces owned namespace.</td>
+              </tr>
+              <tr>
+                <td>Data Resource (<code>project/data-resource</code>)</td>
+                <td><code>test-data-resource-*</code> (tests only)</td>
+                <td>No production consumer apps; provider owns the storage itself. Tests currently use ephemeral names such as <code>web-*</code> and <code>files-*</code>.</td>
+                <td>Provider exempt for production; test app names are not module-prefixed.</td>
+                <td>Test fixture apps renamed to <code>test-data-resource-*</code> via shared helper; old default app value removed; policy test added.</td>
+              </tr>
+              <tr>
+                <td>Core App / Core Web / Shared (<code>project/core</code>, <code>project/shared</code>)</td>
+                <td>None</td>
+                <td>No direct Resource API app reads or writes.</td>
+                <td>Compliant: no storage ownership required.</td>
+                <td>No storage added; access remains through owning module APIs/UI.</td>
+              </tr>
+              <tr>
+                <td>Hosted POC packages (<code>task-web</code>, <code>task-service</code>)</td>
+                <td>None (not modules)</td>
+                <td>Package files, workspaces, and logs are stored only inside <code>package-host-*</code> apps by the Package Host module.</td>
+                <td>Exempt: packages are hosted workloads, not Resource API consumers.</td>
+                <td>No change needed; workspace isolation stays inside <code>package-host-workspaces</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>File size/chunking limits are configurable on the Resource API; consumers treat Resource API docs/blobs as the source of truth and perform no local file persistence.</p>
+
+          <h3>Web UI — planned redo</h3>
+          <p>The current minimal Resource Editor is planned to be reworked into a complete resource console backed by the existing Resource API:</p>
+          <ul>
+            <li><strong>Apps and navigation:</strong> load app list from <code>GET /data-resource/api</code> into a selector; support entering/creating a new app namespace; load documents on app switch with loading/empty/error states.</li>
+            <li><strong>Query builder:</strong> meta filters (<code>id</code>, <code>app</code>, <code>type</code>, <code>createdAt</code>, <code>updatedAt</code>), repeatable value filters mapped to <code>fields[i].field</code>/<code>fields[i].value</code>, and ordered sort rows mapped to <code>sort[i].field</code>/<code>sort[i].direction</code> (asc/desc).</li>
+            <li><strong>Paging:</strong> page and size controls calling <code>GET /data-resource/api/{app}/page</code>; display items, total, current page, totalPages, prev/next controls.</li>
+            <li><strong>Field options:</strong> request <code>GET /data-resource/api/{app}/options?field=...&lt;current query&gt;</code> and use returned distinct values as filter/editor suggestions.</li>
+            <li><strong>Document list:</strong> show id, type, title, updatedAt, selected state; support create-new template, select document to load into editor.</li>
+            <li><strong>JSON editor workflow:</strong> validate JSON before submit, Format/Prettify button, dirty-state indicator, Create (POST) / Save (PUT) / Delete (DELETE) actions with delete confirmation, preserve meta fields on update, and clear status/error feedback.</li>
+            <li><strong>Error handling:</strong> show field/JSON validation errors inline, API errors (400/404/conflict) in status/alert, and disable actions while requests are in flight.</li>
+            <li><strong>Responsive layout:</strong> collapsible query panel, compact document list, and editor panel usable at narrow widths.</li>
+          </ul>
+
+          <h3>Web UI use cases (redone)</h3>
+          <table class="table table-sm">
+            <thead><tr><th>Use case</th><th>Scenario</th></tr></thead>
+            <tbody>
+              <tr><td>UC-9</td><td>Load apps and documents: app selector populated from API; choosing an app loads its documents with count/empty/error states.</td></tr>
+              <tr><td>UC-10</td><td>Query documents: meta filter + repeatable field filters + ordered sort applied and reflected in result list.</td></tr>
+              <tr><td>UC-11</td><td>Page documents: page/size controls call page endpoint; total/totalPages/prev/next update correctly.</td></tr>
+              <tr><td>UC-12</td><td>Field options: request distinct values for a field under current filters and show them as suggestions.</td></tr>
+              <tr><td>UC-13</td><td>Create document: invalid JSON blocked inline; valid JSON POSTs, selects created doc, refreshes list, shows created status.</td></tr>
+              <tr><td>UC-14</td><td>Edit/save document: dirty state tracked; Format works; Save PUTs changes, keeps createdAt, refreshes updatedAt/list; parse/API errors shown.</td></tr>
+              <tr><td>UC-15</td><td>Delete document: confirmation required; confirmed delete calls DELETE, clears editor, refreshes list/status.</td></tr>
+              <tr><td>UC-16</td><td>Error and in-flight states: 400/404/network failures surface in alert/status and actions disable during requests.</td></tr>
+              <tr><td>UC-17</td><td>Upload file via multipart file API: metadata ResourceDocument (type=file, filename/mimeType/size/checksum) created and raw bytes stored; duplicate id rejected.</td></tr>
+              <tr><td>UC-18</td><td>Download file via file API: raw bytes returned with Content-Type/Disposition/Length/ETag headers; HEAD returns headers only; missing id 404.</td></tr>
+              <tr><td>UC-19</td><td>Replace/delete file: PUT file replaces bytes atomically, DELETE removes metadata and raw bytes consistently; list via existing resource query with type=file.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Testing approach</h3>
+          <ul>
+            <li>Contract tests use JUnit 5 + Spring Boot <code>RANDOM_PORT</code>, real Nitrite storage under a temp <code>resource.store.dir</code>, no mocks.</li>
+            <li><strong>ResourceApiTest:</strong> UC-1 list apps, UC-2 list/filter/sort, UC-3 paging, UC-4 field options, UC-5 create (explicit/generated id), UC-6 get, UC-7 update preserving createdAt, UC-8 delete, UC-17..UC-19 multipart upload/download/replace/delete file APIs with byte round-trip.</li>
+            <li><strong>ResourceWebContractTest:</strong> Playwright contract tests against the real app and built web assets; redo cases UC-9..UC-16 cover apps/docs loading, query/sort, paging, field options, create, edit/save validation, delete confirmation, and error/in-flight states, with screenshots and HTML report.</li>
+            <li>Core integration tests verify hosting, bundle assets, and data path resolution from module working directories.</li>
+          </ul>
+
+          <h3>Open decisions</h3>
+          <ul>
+            <li>Whether query string field filters accept JSON-encoded <code>fields</code>/<code>sort</code> payloads or indexed parameter style beyond current model binding.</li>
+            <li>Whether duplicate ids should always map to a specific 409 response instead of current store exception behavior.</li>
+            <li>Whether the redo should keep raw JSON editor only or add schema/field-table editing alongside JSON.</li>
+            <li>Confirm whether deleting a document requires a modal confirmation or inline confirm.</li>
+          </ul>
+
+        </div>
+
+        <div class="tab-pane fade" id="tab-map" role="tabpanel" aria-labelledby="tab-map-btn">
+          <h2>Modules Map</h2>
+          <p class="text-secondary small">Hover a module for responsibilities and details. Click a module to focus its connections.</p>
+          <div id="module-map"></div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-modules" role="tabpanel" aria-labelledby="tab-modules-btn">
+          <div id="module-detail"></div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-plan" role="tabpanel" aria-labelledby="tab-plan-btn">
+          <h2>Implementation Plan</h2>
+          <div class="d-flex flex-wrap gap-2 small mb-3">
+            <span class="badge plan-status-badge status-done">Done</span>
+            <span class="badge plan-status-badge status-in-progress">In progress</span>
+            <span class="badge plan-status-badge status-pending">Pending</span>
+          </div>
+
+          <div class="d-grid gap-3">
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">1. Contracts and storage port</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li><code>ResourceApi</code> and document/query/page/options models with contract meta headers.</li>
+                <li><code>Storage</code> port and <code>NitriteStorage</code> MVStore implementation with indexes and meta handling.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">2. Resource REST API and auto-config</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li><code>ResourceController</code> endpoints for apps, query/sort, paging, options, and CRUD.</li>
+                <li>Auto-configuration with <code>resource.store.dir</code> and repo-root <code>data/resources</code> resolution.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">3. Resource Web editor</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>React editor with app query, document list, JSON editor, create/save/delete, status feedback.</li>
+                <li>Built assets served at <code>/data-resource/</code> via <code>ResourceWebController</code>.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">4. Tests, report, and core integration</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li><code>ResourceApiTest</code> UC-1..8 backend contract tests against real Nitrite storage.</li>
+                <li>Playwright <code>ResourceWebContractTest</code> UC-9/10 baseline with screenshots and HTML report.</li>
+                <li>Core Web Data Resource tab and core-app hosting integration tests.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">5. Resource Web redo — query, paging, options</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Load apps list into selector; app switch loads documents with loading/empty/error states.</li>
+                <li>Add meta filter, repeatable field filters, ordered sort rows mapped to ResourceQuery parameters.</li>
+                <li>Add paging controls using <code>/page</code> with total/totalPages and prev/next; add field options fetch/suggestions.</li>
+                <li>Update Playwright tests UC-9..UC-12 with screenshots/report.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">6. Resource Web redo — editor workflow and states</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Document list columns (id/type/title/updatedAt/selected), create template, JSON validation + Format button, dirty indicator.</li>
+                <li>Create/Save/Delete flows with delete confirmation, in-flight disables, preserved createdAt meta, inline/API error feedback.</li>
+                <li>Responsive layout and accessibility labels; update Playwright tests UC-13..UC-16 with screenshots/report.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">7. Shared file upload/download APIs and limits</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Add multipart/octet-stream file APIs: <code>POST /data-resource/api/files/{app}</code>, <code>PUT/GET/HEAD /data-resource/api/files/{app}/{id}</code>; metadata ResourceDocument <code>type=file</code> without embedded content.</li>
+                <li>Store raw bytes separately in storage blob area keyed by (app,id); atomic replace; cascade delete with metadata; configurable size limits/chunking; checksum/ETag headers.</li>
+                <li>Add <code>ResourceFileApi</code> contract/model and shared client helpers; update consumer modules to use file APIs for all files.</li>
+                <li>Add UC-17/UC-18/UC-19 contract tests for upload/download/replace/delete, duplicate/missing errors, metadata filters, and byte round-trip.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-pending">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">8. Shared storage consumer integration</h3>
+                <span class="badge plan-status-badge status-pending">Pending</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Provide reusable Resource API storage client/adapter (in common or shared library) for metadata/file/state/log persistence.</li>
+                <li>Integrate package-host and api-index migrations to Resource API apps; verify no direct filesystem writes remain and cross-module tests pass.</li>
+                <li>Document app namespace ownership and migration/seeding behavior for consumers (UC-17..UC-19 and module UC-15/UC-29..UC-31) using file upload/download APIs for all files.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">9. Module-owned Resource API app namespace rule and review</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Publish the module app ownership rule: consumers may use only apps under their own <code>&lt;module-id&gt;-*</code> namespace; cross-module app reads/writes are forbidden.</li>
+                <li>Record the namespace review in this spec (Package Host and API Index compliant; Data Resource test fixtures need <code>test-data-resource-*</code> names; Core/Shared have no apps; hosted packages are exempt).</li>
+                <li>Add a central app-name registry/helper and tests that fail when a module references an app outside its owned namespace (assert existing <code>package-host-*</code> and <code>api-index-*</code> constants remain stable).</li>
+                <li>Update module specs: package-host and api-index rules reference the shared ownership rule and list their owned apps; data-resource docs/OpenAPI describe the namespace policy.</li>
+                <li>Rename data-resource test fixture app prefixes to <code>test-data-resource-*</code> and re-run Resource API, Package Host, API Index, and Core integration tests.</li>
+                <li>Verification: review confirms existing production data under <code>package-host-*</code> and <code>api-index-*</code> needs no migration/rename; no cross-module app access remains.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="assets/modules-data.js"></script>
+<script src="assets/draft-ui-demo.js"></script>
+<script src="assets/modules-tab.js"></script>
+<script src="../../skills/diagram-stage-components/assets/diagram.js"></script>
+<script src="assets/modules-map.data.js"></script>
+<script src="assets/modules-map.js"></script>
+</body>
+</html>

@@ -10,6 +10,7 @@ Short map of what each folder under `doc/` is for and who it serves.
 
 ## Current spec changes
 
-- `spec-changes/sdd/` — targets the data-resource module (`project/data-resource`).
+- `spec-changes/data-resource/` — baseline spec for the data-resource module (`project/data-resource`).
 - `spec-changes/package-host/` — plan for the package host module (`project/package-platform`).
+- `spec-changes/api-index/` — plan for the HATEOAS API Index module with web viewer/editor.
 - `spec-changes/json-driven/` — plan for making samples JSON-driven and copyable.

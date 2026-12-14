@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doc 鈥?API Index Change</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../skills/diagram-stage-components/assets/diagram.css">
+<link rel="stylesheet" href="assets/modules-tab.css">
+<link rel="stylesheet" href="assets/draft-ui-demo.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js" defer></script>
+</head>
+<body>
+<div class="container my-4">
+  <div class="card">
+    <div class="card-body">
+      <h1>API Index</h1>
+
+      <ul class="nav nav-tabs" id="change-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-info-btn" data-bs-toggle="tab" data-bs-target="#tab-info" type="button" role="tab" aria-controls="tab-info" aria-selected="true">Info</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-map-btn" data-bs-toggle="tab" data-bs-target="#tab-map" type="button" role="tab" aria-controls="tab-map" aria-selected="false">Modules Map</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-modules-btn" data-bs-toggle="tab" data-bs-target="#tab-modules" type="button" role="tab" aria-controls="tab-modules" aria-selected="false">Modules</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-plan-btn" data-bs-toggle="tab" data-bs-target="#tab-plan" type="button" role="tab" aria-controls="tab-plan" aria-selected="false">Implementation Plan</button>
+        </li>
+        <li class="nav-item ms-auto d-flex align-items-center py-1" role="presentation">
+          <label for="module-select" class="visually-hidden">Select module</label>
+          <select id="module-select" class="form-select form-select-sm" aria-label="Select module" style="min-width: 200px;"></select>
+        </li>
+      </ul>
+
+      <div class="tab-content mt-3">
+        <div class="tab-pane fade show active" id="tab-info" role="tabpanel" aria-labelledby="tab-info-btn">
+
+          <h2>Meta</h2>
+          <ul>
+            <li>Version: 0.9.0</li>
+            <li>ShortName: Doc-ApiIndex</li>
+            <li>Change must have user approval: True</li>
+            <li>Status: v0.8 Data Resource API storage migration implemented; api-index app namespace registry and tests implemented; Markdown guide still planned</li>
+          </ul>
+
+          <h2>Terminology</h2>
+          <table class="table table-sm">
+            <thead>
+              <tr><th>Term</th><th>Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Single Entry URL</td><td><code>/api-index/api</code> 鈥?the one URL a user or agent needs; every other resource and API is discovered by walking HAL links from it.</td></tr>
+              <tr><td>API Index</td><td>HATEOAS root module that acts as the single entry point for all hosted APIs, including itself.</td></tr>
+              <tr><td>API Item</td><td>An indexed API entry with id, title, description, base URL, tags, status, order, and HATEOAS links.</td></tr>
+              <tr><td>HATEOAS / HAL</td><td>Hypermedia response style using <code>_links</code> and <code>_embedded</code>, served as <code>application/hal+json</code>.</td></tr>
+              <tr><td>Root Resource</td><td><code>GET /api-index/api</code> returning links to self, items collection, OpenAPI, and indexed APIs.</td></tr>
+              <tr><td>OpenAPI Source</td><td>An API item imported from an uploaded OpenAPI JSON/YAML file or fetched from an OpenAPI URL.</td></tr>
+              <tr><td>Self Entry</td><td>Built-in API Index item linking back to the API Index root resource and OpenAPI/UI.</td></tr>
+              <tr><td>API Guide (.md)</td><td>Per-item Markdown document stored as an attached info source, editable in the UI, and linked from the item's HAL <code>_links.guide</code>.</td></tr>
+            </tbody>
+          </table>
+
+          <h2>Rules</h2>
+          <ul>
+            <li>New module lives in <code>project/api-index</code> with <code>api-index-api</code> (Spring Boot auto-config + storage) and <code>api-index-web</code> (React UI), integrated into <code>core-app</code> and Core Web.</li>
+            <li><strong>Single URL goal:</strong> the entire API surface must be discoverable and learnable starting only from <code>GET /api-index/api</code>; users/agents walk its HAL links and embedded items to reach every API item, its OpenAPI specification, docs, UI, and base URL without hardcoding other index paths.</li>
+            <li>The API Index is a HATEOAS entry point and always includes a self entry linking to itself.</li>
+            <li>Indexed items include the current Resource API (<code>/data-resource/api</code>) and Package Host API (<code>/api/packages</code>) by default.</li>
+            <li>Root and item responses use HAL-style <code>_links</code>/<code>_embedded</code> with rel names (<code>self</code>, <code>items</code>, <code>openapi</code>, <code>ui</code>, etc.).</li>
+            <li>The web UI provides Viewer and Editor modes: browse items/links, add/edit/delete items, and add items from an OpenAPI file or OpenAPI URL.</li>
+            <li>Every API item has one attached Markdown guide (<code>.md</code>) stored via Data Resource API file upload API app <code>api-index-guides</code>, editable from the web UI, served as <code>text/markdown</code>, and linked from HAL item <code>_links.guide</code>.</li>
+            <li>OpenAPI import validates JSON/YAML, extracts title/version/description/servers, stores a normalized snapshot, and reports validation errors without corrupting existing items.</li>
+            <li>All API Index storage (items, OpenAPI snapshots, Markdown guides) must use the Data Resource API (<code>/data-resource/api</code>) apps <code>api-index-items</code>, <code>api-index-openapi</code>, and <code>api-index-guides</code>; no direct filesystem writes.</li>
+            <li><strong>App namespace ownership:</strong> API Index owns only <code>api-index-*</code> Resource API apps (<code>api-index-items</code>, <code>api-index-openapi</code>, <code>api-index-guides</code>); other modules must not read or write these apps.</li>
+            <li>No implementation yet; this change only defines the plan, contracts, and implementation order.</li>
+          </ul>
+
+          <h2>Content</h2>
+
+          <h3>Summary</h3>
+          <table class="table table-sm">
+            <tbody>
+              <tr><th>Change</th><td>api-index</td></tr>
+              <tr><th>Target module</th><td><code>project/api-index</code> (+ <code>project/core/core-app</code>, <code>project/core/core-web</code>)</td></tr>
+              <tr><th>Status</th><td>Implemented / tests passing</td></tr>
+              <tr><th>Goal</th><td>Provide one entry URL (<code>/api-index/api</code>) that lets a user or agent walk HAL links to discover and learn how to use every API 鈥?including Resource API, Package Host API, and the API Index itself 鈥?with a web Viewer/Editor supporting manual items and OpenAPI file/URL imports.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Scope</h3>
+          <div class="row">
+            <div class="col-md-6">
+              <h4 class="h6">In scope</h4>
+              <ul>
+                <li>HAL root resource, collection, item resources, and self entry.</li>
+                <li>Default items for Resource API, Package Host API, and API Index itself.</li>
+                <li>Manual item CRUD, enable/disable, ordering.</li>
+                <li>Add item from OpenAPI file upload (JSON/YAML) and OpenAPI URL.</li>
+                <li>OpenAPI snapshot viewing via Swagger UI in the web module.</li>
+                <li>Per-item Markdown guide viewer and <code>.md</code> editor in the web module, linked via HAL <code>_links.guide</code>.</li>
+                <li>Viewer and Editor web UI integrated in Core Web.</li>
+              </ul>
+            </div>
+            <div class="col-md-6">
+              <h4 class="h6">Out of scope for first delivery</h4>
+              <ul>
+                <li>Authentication/authorization and multi-tenant ownership.</li>
+                <li>Automatic runtime health checks of indexed APIs.</li>
+                <li>GraphQL/AsyncAPI indexing.</li>
+                <li>Database-backed or distributed item store.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3>HATEOAS model and single-entry walk</h3>
+          <p>The only URL a user or agent needs is <code>GET /api-index/api</code>. Starting there, each response exposes links to the next discoverable resource; no other route should need to be guessed.</p>
+          <pre class="bg-body-tertiary p-3 rounded"><code>GET /api-index/api  (application/hal+json)
+{
+  "_links": {
+    "self": { "href": "/api-index/api" },
+    "items": { "href": "/api-index/api/items" },
+    "openapi": { "href": "/api-index/api/openapi" },
+    "ui": { "href": "/api-index/" }
+  },
+  "_embedded": {
+    "items": [
+      {
+        "id": "api-index", "title": "API Index", "baseUrl": "/api-index/api",
+        "_links": {
+          "self": { "href": "/api-index/api/items/api-index" },
+          "base": { "href": "/api-index/api" },
+          "openapi": { "href": "/api-index/api/openapi" },
+          "ui": { "href": "/api-index/" }
+        }
+      },
+      {
+        "id": "data-resource", "title": "Data Resource API", "baseUrl": "/data-resource/api",
+        "_links": {
+          "self": { "href": "/api-index/api/items/data-resource" },
+          "base": { "href": "/data-resource/api" },
+          "docs": { "href": "/data-resource/" }
+        }
+      },
+      {
+        "id": "package-host", "title": "Package Host API", "baseUrl": "/api/packages",
+        "_links": {
+          "self": { "href": "/api-index/api/items/package-host" },
+          "base": { "href": "/api/packages" },
+          "docs": { "href": "/api-index/api/items/package-host/openapi" }
+        }
+      }
+    ]
+  }
+}</code></pre>
+          <ol class="small">
+            <li>Call the single entry URL <code>GET /api-index/api</code>.</li>
+            <li>Follow <code>_links.items</code> or read <code>_embedded.items</code> to discover every indexed API.</li>
+            <li>Follow an item's <code>_links.self</code> for its HAL details and <code>_links.openapi</code> to fetch the OpenAPI document describing its operations.</li>
+            <li>Follow <code>_links.base</code> (or <code>docs</code>/<code>ui</code>) to call or browse the API; for the API Index itself, <code>_links.self</code> links recursively back to the entry URL.</li>
+          </ol>
+          <table class="table table-sm">
+            <thead><tr><th>Link relation</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>self</code></td><td>Canonical resource URL for a HAL resource or item descriptor.</td></tr>
+              <tr><td><code>items</code></td><td>API item collection.</td></tr>
+              <tr><td><code>base</code> / <code>external</code></td><td>Base URL of the indexed API or external upstream.</td></tr>
+              <tr><td><code>openapi</code></td><td>OpenAPI document for the API Index or an indexed API item.</td></tr>
+              <tr><td><code>docs</code>, <code>ui</code></td><td>Documentation or browser UI entry for the API.</td></tr>
+              <tr><td><code>guide</code></td><td>Per-item Markdown guide endpoint serving the attached <code>.md</code> info source (<code>text/markdown</code>).</td></tr>
+            </tbody>
+          </table>
+          <table class="table table-sm">
+            <thead><tr><th>Resource</th><th>Method &amp; path</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>Root</td><td><code>GET /api-index/api</code></td><td>HATEOAS entry point with self, collection, OpenAPI, UI links and embedded items.</td></tr>
+              <tr><td>Items</td><td><code>GET /api-index/api/items</code></td><td>List indexed API items as HAL collection.</td></tr>
+              <tr><td>Item</td><td><code>GET /api-index/api/items/{id}</code></td><td>HAL item with links (self, external/base URL, openapi, docs).</td></tr>
+              <tr><td>Manual item</td><td><code>POST /api-index/api/items</code></td><td>Create a manual API item.</td></tr>
+              <tr><td>OpenAPI file</td><td><code>POST /api-index/api/items/from-openapi</code></td><td>Create item from uploaded OpenAPI JSON/YAML file.</td></tr>
+              <tr><td>OpenAPI URL</td><td><code>POST /api-index/api/items/from-openapi-url</code></td><td>Fetch OpenAPI URL server-side and create item.</td></tr>
+              <tr><td>Item update/delete</td><td><code>PUT/DELETE /api-index/api/items/{id}</code></td><td>Edit item metadata/links or remove item; self item cannot be deleted.</td></tr>
+              <tr><td>OpenAPI snapshot</td><td><code>GET /api-index/api/items/{id}/openapi</code></td><td>Return stored/normalized OpenAPI document (Swagger UI source).</td></tr>
+              <tr><td>Index OpenAPI</td><td><code>GET /api-index/api/openapi</code></td><td>OpenAPI document with <code>servers: ["/"]</code> and response definitions so Swagger UI Execute works.</td></tr>
+              <tr><td>Item guide</td><td><code>GET /api-index/api/items/{id}/guide</code></td><td>Return the attached Markdown guide as <code>text/markdown</code>.</td></tr>
+              <tr><td>Item guide update</td><td><code>PUT /api-index/api/items/{id}/guide</code></td><td>Save <code>.md</code> guide content; returns metadata + content.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Item model</h3>
+          <table class="table table-sm">
+            <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>Stable slug; built-ins: <code>api-index</code>, <code>data-resource</code>, <code>package-host</code>.</td></tr>
+              <tr><td><code>title</code>, <code>description</code>, <code>tags</code>, <code>version</code></td><td>Display and discovery metadata.</td></tr>
+              <tr><td><code>baseUrl</code>, <code>docsUrl</code>, <code>uiUrl</code></td><td>Primary API entry URL and optional docs/UI links.</td></tr>
+              <tr><td><code>source</code></td><td><code>manual</code> | <code>openapi-file</code> | <code>openapi-url</code> | <code>built-in</code>.</td></tr>
+              <tr><td><code>openApi</code></td><td>Normalized OpenAPI snapshot (title/version/servers/paths summary/full spec) when imported.</td></tr>
+              <tr><td><code>enabled</code>, <code>order</code></td><td>Visibility in root/items and display order.</td></tr>
+              <tr><td><code>_links</code></td><td>HATEOAS links: <code>self</code>, <code>base</code>, <code>openapi</code>, <code>docs</code>, <code>ui</code>, <code>guide</code>.</td></tr>
+              <tr><td><code>guide</code></td><td>Per-item Markdown info source stored as a Data Resource API document in app <code>api-index-guides</code>; always linked on item responses.</td></tr>
+            </tbody>
+          </table>
+
+          <h3>OpenAPI ingestion rules</h3>
+          <ul>
+            <li>Accept JSON and YAML OpenAPI 3.x (YAML parsed to JSON); reject invalid content with <code>400</code> and a clear error.</li>
+            <li>URL import fetches server-side with timeout, max-size limit, allowed http/https schemes, and structured error reporting.</li>
+            <li>Extract <code>info.title</code>, <code>info.version</code>, <code>info.description</code>, <code>servers[0].url</code>; allow user overrides for id/title/baseUrl/tags.</li>
+            <li>Store normalized spec snapshot under the data folder so Swagger UI works without runtime network access.</li>
+            <li>Duplicate id conflicts return <code>409</code>; failed import never modifies existing items.</li>
+          </ul>
+
+          <h3>Storage and UI</h3>
+          <ul>
+            <li>Storage via Data Resource API: <code>api-index-items</code> (item metadata/state ResourceDocuments), <code>api-index-openapi</code> (OpenAPI snapshot files via file upload/download APIs), <code>api-index-guides</code> (Markdown guide files via file upload/download APIs); provider port hides Resource API client.</li>
+            <li>Web UI URL: <code>/api-index/</code>; Viewer mode browses root/items/links and renders OpenAPI via Swagger UI; Editor mode manages add/edit/delete and OpenAPI file/URL import.</li>
+            <li>Guide UX: Viewer has a Guide tab rendering the item Markdown; Editor provides a Markdown editor for each item with Load/Reload and Save; built-in items ship default guides.</li>
+            <li>Deleting an item deletes its OpenAPI snapshot and Markdown guide; missing guide reads return 404; new items create a default guide.</li>
+            <li>Core Web adds an <strong>API Index</strong> tab pointing to <code>/api-index/index.html</code>.</li>
+          </ul>
+
+          <h3>Testing approach</h3>
+          <ul>
+            <li>Tests follow use cases (UC-1 through UC-12) with JUnit 5 + Spring Boot <code>RANDOM_PORT</code>, temp data dir, real file store, and real core-app HTTP routes.</li>
+            <li>Contract tests cover HAL shapes, self entry, defaults, CRUD, duplicate/validation errors, OpenAPI file/URL import, and Swagger spec retrieval.</li>
+            <li>Single-entry walk tests start only from <code>GET /api-index/api</code> and follow returned links to reach items, each API's OpenAPI/base/docs link, guide link, and the self item; no hardcoded index paths in the walk assertion.</li>
+            <li>Guide tests cover HAL <code>_links.guide</code>, default seeded guides, GET markdown, PUT save/reload, item delete cleanup, and UI Guide viewer + Markdown editor save (UC-13/14).</li>
+            <li>Swagger Execute UI test (<code>ApiIndexWebContractTest</code>) opens the Viewer, expands <code>GET /api-index/api</code>, clicks Try it out → Execute, asserts a live <code>200</code> response containing <code>_links</code>, and captures <code>api-index-api/target/test-report/screenshots/api-index-swagger-execute.png</code>.</li>
+            <li>Playwright UI tests cover Viewer browsing and Editor add/edit/delete + OpenAPI file import (and mocked/local URL fixture for URL import), with screenshots and HTML report.</li>
+          </ul>
+
+          <h3>Open decisions</h3>
+          <ul>
+            <li>Confirm base paths: API <code>/api-index/api</code>, UI <code>/api-index/</code>.</li>
+            <li>Confirm whether built-in items are editable or only other items; self item delete is forbidden.</li>
+            <li>Confirm whether OpenAPI URL import needs host allowlist in first delivery.</li>
+            <li>Confirm Markdown rendering library/approach for the Guide viewer; default plan renders safe minimal Markdown in UI.</li>
+          </ul>
+
+        </div>
+
+        <div class="tab-pane fade" id="tab-map" role="tabpanel" aria-labelledby="tab-map-btn">
+          <h2>Modules Map</h2>
+          <p class="text-secondary small">
+            Hover a module for responsibilities and details. Click a module to focus its connections.
+          </p>
+          <div id="module-map"></div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-modules" role="tabpanel" aria-labelledby="tab-modules-btn">
+          <div id="module-detail"></div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-plan" role="tabpanel" aria-labelledby="tab-plan-btn">
+          <h2>Implementation Plan</h2>
+          <div class="d-flex flex-wrap gap-2 small mb-3">
+            <span class="badge plan-status-badge status-done">Done</span>
+            <span class="badge plan-status-badge status-in-progress">In progress</span>
+            <span class="badge plan-status-badge status-pending">Pending</span>
+          </div>
+
+          <div class="d-grid gap-3">
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">1. Contracts, tests, and module shell</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Create <code>project/api-index</code> modules and contract models/APIs; write failing contract tests for UC-1..UC-12.</li>
+                <li>Define HAL link/item schemas and default item fixtures (self, data-resource, package-host).</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">2. Store and default seeding</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>File-backed API item store under <code>data/api-index/</code>, atomic JSON writes, CRUD, enable/order.</li>
+                <li>Seed built-in entries: <code>api-index</code> self, <code>data-resource</code>, <code>package-host</code>.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">3. OpenAPI importer</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Parse JSON/YAML OpenAPI 3.x, extract metadata, normalize/store snapshot under <code>openapi/&lt;id&gt;.json</code>.</li>
+                <li>Support file upload and server-side URL fetch with limits/timeouts and validation errors.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">4. HATEOAS API and admin endpoints</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>HAL root/items/item responses with <code>_links</code>/<code>_embedded</code>; self entry always present; single-URL walkability proven by tests starting only from <code>/api-index/api</code>.</li>
+                <li>CRUD, add-from-file, add-from-URL, OpenAPI snapshot endpoints; error mapping 400/404/409.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">5. Web viewer and editor</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Viewer UI: cards/table of API items, HAL links, item detail, Swagger UI for OpenAPI snapshot with working Try it out → Execute live calls.</li>
+                <li>Editor UI: manual add/edit/delete, toggle/reorder, OpenAPI file upload and URL import with feedback.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">6. Core integration and hardening</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Wire module into <code>core-app</code> and add Core Web tab; verify default Resource API/Package Host links resolve.</li>
+                <li>Playwright editor/viewer tests, screenshot report, full reactor tests and hardening.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-pending">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">7. API item Markdown guide (.md)</h3>
+                <span class="badge plan-status-badge status-pending">Pending</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Add guide storage via Data Resource API app <code>api-index-guides</code>, default built-in guides, create/delete cleanup, and store methods.</li>
+                <li>Add HAL <code>_links.guide</code> on item/root embedded responses; endpoints <code>GET/PUT /api-index/api/items/{id}/guide</code> with <code>text/markdown</code> GET and JSON content update.</li>
+                <li>Web Viewer Guide tab with rendered Markdown and Editor Markdown editor with Load/Reload/Save for every API item.</li>
+                <li>Add UC-13/UC-14 contract and UI tests with screenshots and report coverage.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">8. Migrate API Index storage to Data Resource API</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Replace file store <code>data/api-index/*</code> with a Resource-API-backed store using apps <code>api-index-items</code>, <code>api-index-openapi</code>, and <code>api-index-guides</code>.</li>
+                <li>Persist item CRUD/state as Resource API documents; persist OpenAPI snapshots and Markdown guides as files via Data Resource API file upload/download APIs (metadata docs + raw bytes); seed defaults through Resource API.</li>
+                <li>Add contract/integration tests (UC-15) proving all persistence goes through Data Resource API with no direct filesystem writes.</li>
+              </ul>
+            </section>
+
+            <section class="plan-block plan-status-done">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                <h3 class="h6 mb-0">9. App namespace ownership alignment</h3>
+                <span class="badge plan-status-badge status-done">Done</span>
+              </div>
+              <ul class="small mb-0">
+                <li>Keep all API Index Resource API access under the <code>api-index-*</code> namespace and reference the shared ownership rule in the data-resource spec.</li>
+                <li>Add a test/registry assertion that <code>ResourceApiItemStore</code> only declares <code>api-index-*</code> app names and no cross-module app is referenced.</li>
+                <li>Confirm existing API Index data needs no rename/migration.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="assets/modules-data.js"></script>
+<script src="assets/draft-ui-demo.js"></script>
+<script src="assets/modules-tab.js"></script>
+<script src="../../skills/diagram-stage-components/assets/diagram.js"></script>
+<script src="assets/modules-map.data.js"></script>
+<script src="assets/modules-map.js"></script>
+</body>
+</html>

@@ -13,8 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.platform.support.PlatformApiTestBase;
 import io.restassured.response.Response;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -30,10 +28,22 @@ class PackageProviderContractTest extends PlatformApiTestBase {
     Response submitted = submitStatic(id, "1.0.0", "<h1>stored</h1>");
     assertEquals(201, submitted.statusCode());
 
-    Path versionDir = DATA_DIR.resolve("packages").resolve(id).resolve("1.0.0");
-    assertTrue(Files.isRegularFile(versionDir.resolve("manifest.json")));
-    assertTrue(Files.isRegularFile(versionDir.resolve("package.zip")));
-    assertTrue(Files.isRegularFile(versionDir.resolve("content/index.html")));
+    Response metadata = get("/data-resource/api/package-host-packages/" + id + "@1.0.0");
+    assertEquals(200, metadata.statusCode());
+    Map<String, Object> meta = jsonMap(metadata);
+    assertEquals("package-version", meta.get("type"));
+    assertEquals(id, meta.get("packageId"));
+    assertEquals("1.0.0", meta.get("version"));
+    assertEquals("index.html", meta.get("entry"));
+
+    List<Map<String, Object>> files = jsonList(get("/data-resource/api/package-host-files"));
+    assertTrue(files.stream().anyMatch(doc -> id.equals(doc.get("packageId"))
+        && "1.0.0".equals(doc.get("version"))
+        && "__package__.zip".equals(doc.get("path"))));
+    assertTrue(files.stream().anyMatch(doc -> id.equals(doc.get("packageId"))
+        && "1.0.0".equals(doc.get("version"))
+        && "index.html".equals(doc.get("path"))
+        && "file".equals(doc.get("type"))));
   }
 
   @Test
@@ -59,9 +69,17 @@ class PackageProviderContractTest extends PlatformApiTestBase {
     String html = "<h1>file-content</h1>";
     assertEquals(201, submitStatic(id, "1.0.0", html).statusCode());
 
-    Path extracted = DATA_DIR.resolve("packages").resolve(id).resolve("1.0.0")
-        .resolve("content/index.html");
-    assertEquals(html, Files.readString(extracted));
+    List<Map<String, Object>> files = jsonList(get("/data-resource/api/package-host-files"));
+    Map<String, Object> htmlDoc = files.stream()
+        .filter(doc -> id.equals(doc.get("packageId"))
+            && "1.0.0".equals(doc.get("version"))
+            && "index.html".equals(doc.get("path")))
+        .findFirst()
+        .orElseThrow();
+    Response download = get("/data-resource/api/files/package-host-files/"
+        + String.valueOf(htmlDoc.get("id")));
+    assertEquals(200, download.statusCode());
+    assertEquals(html, download.asString());
   }
 
   @Test

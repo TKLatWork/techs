@@ -25,6 +25,21 @@ public final class DataPaths {
   }
 
   private static Path findRepositoryRoot(Path start) {
+    Path cwdResult = searchAncestors(start);
+    if (cwdResult != null) return cwdResult;
+    try {
+      Path codeLocation = Path.of(DataPaths.class.getProtectionDomain()
+          .getCodeSource().getLocation().toURI()).toAbsolutePath();
+      Path fromCode = searchAncestors(Files.isDirectory(codeLocation) ? codeLocation : codeLocation.getParent());
+      if (fromCode != null) return fromCode;
+    } catch (Exception ignored) {
+      // fall through
+    }
+    return null;
+  }
+
+  private static Path searchAncestors(Path start) {
+    if (start == null) return null;
     Path current = start;
     while (current != null) {
       if (Files.isDirectory(current.resolve("project"))
